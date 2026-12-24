@@ -1,11 +1,13 @@
 // 第 028 層嵌在 The Seed 的外殼頁裡時才載入（網址有 ?shell=，由外殼加上）；直接打開這一層完全不會執行。
 // 登入、打字、對話與伺服器的每一個字都在外殼那一邊，這裡拿不到也不需要：只告訴外殼玩家走到誰旁邊、載入到哪裡，並聽外殼說
-// 現在跟誰說話、誰在想。說話時外殼的字疊在畫面下方，這裡讓那個人留在原地、面向玩家。接法見 docs/shared/seed-port/README.md。
+// 現在跟誰說話、誰在想。說話時外殼的字疊在畫面下方，這裡把鏡頭轉過去、讓那個人留在原地。接法見 docs/shared/seed-port/README.md。
 // 時間也跟著伺服器：外殼只說現在是哪個時段（一個 id），這裡把塔鐘調到那個時段的代表時刻，天色與作息就跟著變。
 // AI-assisted；第 28 層原作者：@clktease。human_reviewed: false
 
 import { unlockOnTap } from '../../shared/phone/sound.js';
 import { connectShell } from '../../shared/seed-port/scene-port.js';
+import { closeness, createPocket, createTalkCamera, dragThrough } from './seed-screen.js';
+import { clipToWalls } from './seed-walls.js';
 import { createActs } from './seed-acts.js';
 
 const NPC_KEYS = ['rin', 'helga', 'solvi', 'torg', 'gray'];  // 有人物卡的五位；代號與外殼的場景清單相同
@@ -22,7 +24,7 @@ let shell = null;
 export function connect({ game }) {
   const keep = (name) => (...args) => { if (later.on) later.on[name](...args); else (later.said ??= new Map()).set(name === 'onThinking' || name === 'onSpeaking' ? name + args[0] : name, [name, args]); };
   let k = null, built = false, waiting = 0;                    // 載入到哪裡；蓋好了沒有；main.js 正在等幾樣東西
-  shell = connectShell({ npcs: game ? NPC_KEYS : [], progress: game, acts: game,
+  shell = connectShell({ npcs: game ? NPC_KEYS : [], progress: game, acts: game, onOpen: game ? keep('onOpen') : null,
     ...Object.fromEntries(['onThinking', 'onSpeaking', 'onTalk', 'onPresent', 'onTime', 'onPause'].map((n) => [n, keep(n)])) });
   if (shell && game) {
     // 蓋不起來（沒有 WebGL、檔案沒下載到）就告訴外殼，玩家才有路可走。不是每個錯誤都要緊：main.js 還在等人物檔、
@@ -36,9 +38,10 @@ export function connect({ game }) {
 }
 
 /**
- * main.js 給的：npcs、voice、block（暫停操作）、clock（塔鐘；null：不跟世界時間）、game（主場景才有；null：Boss 頁，畫面照舊）。沒有外殼就回傳 null。
+ * main.js 給的：npcs、camera、voice、block（暫停操作）、still（放開正在按、正在拖的）、clock（塔鐘；null：不跟世界時間）、game（畫面要用的，見 seed-screen.js；
+ * null：Boss 頁，畫面照舊）。沒有外殼就回傳 null。
  */
-export function start({ npcs, voice, block, clock = null, game = null }) {
+export function start({ npcs, camera, voice, block, still = () => {}, clock = null, game = null }) {
   if (!shell) return null;
   const cast = new Map(npcs.list.filter((n) => NPC_KEYS.includes(n.key)).map((n) => [n.key, n]));
   const { body } = document;
@@ -50,7 +53,12 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
   const quiet = new Set();                                     // 這些人現在說的是外殼的話（在想、想好了還沒聽、正在說）：原本的招呼不出聲
   const waits = new Map(), STAY_S = 600;                       // 他們留在原地等玩家回來，最多這麼久（秒）
   const acts = createActs();
+  const talk = game && createTalkCamera({ camera, npcs, ...game });
   const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
+  const pocket = game && createPocket(game);
+  /** 有面板蓋在上面（選單、地圖、卡片另外會暫停操作）：招呼先收著。 */
+  const covered = () => Boolean(pocket?.opened) || Boolean(document.getElementById('bossBrief')?.classList.contains('show'));
+  if (game) dragThrough(game.canvas, ['npcTalk', 'npcPrompt', 'actPrompt', 'gatherPrompt']);
 
   /** 走近時的招呼：小字，沒有名牌，她也不轉身。真正的回答在外殼的對話裡，兩種不會弄混。 */
   const aside = document.createElement('p');
@@ -58,7 +66,7 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
   body.append(aside);
   let asideOf = null;
   function murmur() {
-    const key = near !== null && with_ === null && !quiet.has(near) && document.getElementById('actPrompt').hidden ? near : null;
+    const key = near !== null && with_ === null && !quiet.has(near) && document.getElementById('actPrompt').hidden && !body.classList.contains('fight') ? near : null;
     if (key === asideOf) return;
     asideOf = key;
     aside.hidden = key === null;
@@ -83,8 +91,9 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
       body.classList.toggle('seed-talk', open);
       if (who === with_) return;
       with_ = who;
-      npcs.hold(who);
+      if (who) { still(); pocket?.close(); npcs.hold(who); talk?.begin(who); } else { npcs.hold(null); talk?.end(); }
     },
+    onOpen(what) { pocket?.open(what); },
     onPause(yes) { paused = yes; block(yes); go(); },
     onPresent(list) {                                          // 不能談話、還在門口時外殼說的是空的：不是真的沒有人
       if (list.length || !(busy || paused)) theirs = new Set(list);
@@ -112,11 +121,21 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
       begun = () => { if (!game) { fn(); return; } game.begin(); unlockOnTap(game.sound); hinted = [game.player.x, game.player.z]; hint.hidden = false; };
       go(); setTimeout(() => { told = true; go(); }, 5000);
     },
+    /** 正在談話：鏡頭歸這裡管，回傳 true。 */
+    talkCamera(dt) { return Boolean(talk?.on) && talk.update(dt, acts.busy(with_)); },
     /** 說話時玩家不能動：狼不靠過來，也不會受傷。 */
     get talking() { return with_ !== null; },
+    clip(y, to) { if (game) clipToWalls(game.boxes, game.player.x, y, game.player.z, to); },
+    /** 手機：角色在畫面上高一點，腳下留給提示。 */
+    lower: () => (pocket?.on ? 0.75 : 0),
+    get pocket() { return Boolean(pocket?.on); },
+    /** 鏡頭貼近時往前看，0～1。 */
+    close: (y) => (game ? closeness(camera, game.player, y) : 0),
     frame(dt) {
+      pocket?.frame(dt);
       if (!game) return;
       const { player: p } = game;
+      p.group.visible = with_ === null && (game.view.mode === 'bird' || closeness(camera, p, p.group.position.y + 1.5) < 0.75);      // 太近時不畫自己；說話時鏡頭在兩人中間，也不畫
       for (const [key, npc] of cast) { const s = quiet.has(key) ? (waits.get(key) ?? 0) + dt : 0; waits.set(key, s); npc.stay = s > 0 && s < STAY_S; }
       if (hinted && Math.hypot(p.x - hinted[0], p.z - hinted[1]) > 0.6) { hinted = null; hint.hidden = true; }
       murmur();
@@ -124,7 +143,7 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
     /** 每幀由 main.js 的 onUI 呼叫：best 是旁邊的人，talking 是正在說原本台詞的人（或 null）。這個人的提示與對話歸外殼時回傳 true。外殼沒有接手的，照原本的台詞。 */
     onNpc(best, talking) {
       const walking = !game || game.free();
-      busy = Boolean(game) && !walking && with_ === null; shell.busy(busy);
+      busy = Boolean(game) && (!walking || covered()) && with_ === null; shell.busy(busy);
       const key = best && cast.has(best.key) && theirs.has(best.key) && walking && !body.classList.contains('act-first') ? best.key : null;
       if (key !== near) { near = key; body.classList.toggle('seed-near', key !== null); }
       shell.near(near);
@@ -132,8 +151,8 @@ export function start({ npcs, voice, block, clock = null, game = null }) {
       return Boolean(who && cast.has(who.key) && (who === with_ || theirs.has(who.key)));
     },
     get beside() { return near !== null; },
-    /** 按 E：旁邊是五位之一，就由外殼打開對話（true）；其他情況交給原本的「下一句」。 */
-    takeE() { return near !== null && shell.meet(near); },
+    /** 按 E：旁邊是五位之一，就由外殼打開對話（true）；其他情況交給原本的「下一句」。有一塊開著時，先收起它。 */
+    takeE() { if (near !== null && pocket?.opened) { pocket.close(); return true; } return near !== null && shell.meet(near); },
     /** 每幀：塔鐘往新的時段走，一秒兩小時。 */
     tick(dt) {
       if (ahead <= 0) return;

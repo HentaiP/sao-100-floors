@@ -539,6 +539,7 @@ export default {
   "傍晚": "Evening",
   "夜晚": "Night",
   "深夜": "Midnight",
+  "數值來源、音樂作者與授權": "Sources, music credits and licenses",
   "角色未顯示。可重新載入再試。": "Your character is not shown. Reload to try again.",
   "塔鐘載入中": "Tower clock loading",
   "夜": "Night",

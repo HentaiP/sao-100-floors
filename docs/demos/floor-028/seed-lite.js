@@ -145,7 +145,7 @@ export function cutGround(scene, ground, size = 45) {
 const LAMPS = 4, AWAY = 31;                                    // AWAY：鏡頭不看的圖層。原本的燈還在，亮滅照舊，只是不直接拿去算
 /**
  * 每個畫素都要把場景裡的每一盞燈算一遍，連照不到的也算。改成固定四盞「代表」，每格換成對玩家附近影響最大的那幾盞的樣子。
- * 盞數不變，著色器就不用重編。代表燈標了 userData.stand：整批關燈的地方（進洞）要略過它們。
+ * 盞數不變，著色器就不用重編。adopt(燈)：之後才加的也收進來。代表燈標了 userData.stand：整批關燈的地方（進洞）要略過它們。
  */
 export function createLamps(scene) {
   const all = new Set(), at = new THREE.Vector3(), used = Array.from({ length: LAMPS }, () => { const l = new THREE.PointLight(0xffffff, 0, 10, 2); l.userData.stand = true; scene.add(l); return { l, of: null, k: 0 }; });
@@ -153,6 +153,7 @@ export function createLamps(scene) {
   const adopt = (o) => { if (o.isPointLight && !mine.has(o)) { all.add(o); o.layers.set(AWAY); } };
   const lit = (o) => { if (!(o.intensity > 0.01)) return false; for (let p = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; };
   return {
+    adopt,
     gather() { scene.traverse(adopt); },
     update(x, y, z, dt) {
       const rank = [];

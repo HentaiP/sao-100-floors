@@ -71,7 +71,7 @@ if (SHELL) {                                          // 框裡沒有觀測塔�
 // 先接上外殼（seed-link.js 的 connect），再做任何要等的事：外殼在這一頁載入後 10 秒聽不到就當作壞了，蓋場景要比這久
 let seedLink = null, shellPort = null;
 if (SHELL && QS.get('record') !== 'tour') try { seedLink = await import('./seed-link.js'); shellPort = seedLink.connect({ game: !BOSS_PAGE }); } catch (err) {      // 這支下載失敗：照樣可以單機玩，外殼會說沒有接上
-  console.warn('[f028] seed-link 載入失敗，維持單機模式', err); seedLink = null;
+  console.warn('[f028] seed-link 載入失敗，維持單機模式', err); seedLink = null; document.body.classList.remove('pocket');
 }
 const lite = SHELL ? await import('./seed-lite.js') : null;
 const during = (p) => (shellPort?.during ? shellPort.during(p) : p);      // 外殼裡：正在等一樣有期限的東西（seed-link.js）
@@ -532,9 +532,9 @@ function updateInnPrompt() {
   const hk = free && hq ? hq.nearest(player.x, player.z) : null;
   const sk = !hk && free && shops ? shops.nearest(player.x, player.z) : null;
   const k = !hk && !sk && free ? inn.nearest(player.x, player.z) : null;
-  const act = !!SHELL && actCloser();
+  const act = !!SHELL && !seed?.pocket && actCloser();
   document.body.classList.toggle('act-first', act);
-  const busy = ((!$('npcPrompt').hidden || seed?.beside) && !act) || !$('npcTalk').hidden || !!seed?.talking;
+  const busy = ((!$('npcPrompt').hidden || seed?.beside) && !seed?.pocket && !act) || !$('npcTalk').hidden || !!seed?.talking;   // 外殼的手機：沒有 E，兩個提示都要點得到
   const key = busy ? '' : hk ? 'hq' + hk + (hk === 'door' ? hq.doorOpen : '') : sk ? 'shop' + sk.s.id + sk.key + (sk.key === 'door' ? sk.s.D.want : '') : k ? k + (k === 'door' ? inn.doorOpen : '') : '';
   if (key === innShown) return;
   innShown = key;
@@ -710,6 +710,11 @@ function talkHere() {
   npcShown = '';
   return true;
 }
+if (SHELL) for (const id of ['npcPrompt', 'npcTalk']) $(id).addEventListener('click', () => {   // 手機沒有 E：同一個提示，同樣的順序
+  if (view.mode !== 'walk' || S.blocked || talkHere() || !nearTrailhead()) return;
+  keys.clear(); $('bossBrief').classList.add('show');
+});
+if (SHELL) for (const [id, act] of [['actPrompt', () => innAct()], ['gatherPrompt', () => startGather()]]) $(id).addEventListener('click', () => { if (view.mode === 'walk' && !S.blocked) act(); });
 /** 依技能欄第 i 格目前綁的按鍵取技能（玩家在 K 改過欄位或按鍵也一致）。 */
 function castSlot(i) {
   const b = document.querySelector(`#skill-bar button[data-slot="${i}"]`);
@@ -1907,6 +1912,7 @@ function updateBirdCamera(dt) {
 }
 function updateCamera(dt) {
   if (view.mode === 'bird') return updateBirdCamera(dt);
+  if (!hallMode && seed?.talkCamera(dt)) return;   // 外殼：談話時的鏡頭（seed-screen.js）
   const py = heightAt(player.x, player.z) + 1.5;
   // 林內：相機拉近，免得卡進雲杉低垂的枝層（滾輪設定的距離不變，出林就回來）
   S.camForest = (S.camForest ?? cam.dist) + (Math.min(cam.dist, THREE.MathUtils.lerp(cam.dist, 4.2, S.forestDark || 0)) - (S.camForest ?? cam.dist)) * Math.min(1, dt * 3);
@@ -1930,11 +1936,13 @@ function updateCamera(dt) {
   else if (shops?.inside) tmpV.set(...shops.clampCamera(player.x, py, player.z, cx, cy, cz));
   else if (inCave()) tmpV.set(...cave.camClamp(player.x, py, player.z, cx, cy, cz));   // 洞內：不穿岩壁   // 炭火亭、黑鋼甲冑：同上
   else tmpV.set(cx, cy, cz);
+  if (!inCave()) seed?.clip(py, tmpV);            // 外殼：鏡頭不退進牆或樓梯裡
   camera.position.lerp(tmpV, Math.min(1, dt * 10));
   if (S.shake > 0) { S.shake -= dt; camera.position.x += (Math.random() - 0.5) * S.shake; camera.position.y += (Math.random() - 0.5) * S.shake; }
   // 注視點放在頭頂上方、略往前：角色落在畫面下三分之一，前方的路與地標佔畫面中央
-  const lift = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
-  camera.lookAt(player.x - Math.sin(cam.yaw) * 1.2 * lift, py + lift, player.z - Math.cos(cam.yaw) * 1.2 * lift);
+  const close = seed?.close(py) ?? 0, high = 0.55 * (1 - Math.min(1, cam.pitch / 0.9));
+  const lift = high - (seed?.lower() ?? 0) * (1 - close), ahead = 1.2 * high + 4 * close;        // 外殼：鏡頭被牆擠到身邊時，改成往前看（seed-screen.js 的 closeness）
+  camera.lookAt(player.x - Math.sin(cam.yaw) * ahead, py + lift, player.z - Math.cos(cam.yaw) * ahead);
 }
 /**
  * 背景音樂切曲（每幀）：
@@ -2193,7 +2201,7 @@ function frame() {
   if (!S.blocked && view.mode === 'walk' && !document.hidden) budget.sample(performance.now()); else budget.reset();   // 自動檔：連續偏慢就降解析度
   updateHUD();
   seed?.frame(dt);
-  if (!hallMode) drawMinimap();
+  if (!hallMode && !(seed?.pocket && document.body.dataset.block !== 'map' && !bigMap.open)) drawMinimap();       // 手機的介面：地圖沒打開就不畫
   if (toastTimer > 0) { toastTimer -= dt; if (toastTimer <= 0) $('toast').className = ''; }
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 1) { $('fps').textContent = `${Math.round(fpsN / fpsAcc)} fps`; fpsAcc = 0; fpsN = 0; }
@@ -2205,13 +2213,20 @@ function frame() {
 if (!SHELL || QS.has('debug')) window.__f028 = { renderer, bridges: bridgesBuilt, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 // 選用：嵌在 The Seed 的外殼頁裡時，可以跟五位 NPC 說話（seed-link.js；直接打開時不載入）
 const seedReady = seedLink ? Promise.resolve(seedLink).then((m) => {
-  seed = m.start({ npcs, voice, clock: WORLD_TIME ? skyClock : null, block: (on) => { S.shellPause = on; keys.clear(); },
-    game: BOSS_PAGE ? null : { player, cam, town: { gate: [0, TOWN.z0 + 3] },
+  seed = m.start({ npcs, camera, voice, clock: WORLD_TIME ? skyClock : null, block: (on) => { S.shellPause = on; keys.clear(); },
+    still: () => { keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); },      // 開口的那一刻手指可能還在拖曳
+    game: BOSS_PAGE ? null : { adopt: lamps?.adopt, scene, canvas, player, cam, boxes: world.boxes, groundAt: heightAt, view, setView, menu,
+      town: { gate: [0, TOWN.z0 + 3] },
+      dark: () => Math.max(S.indoorK * 0.8, DAY.night * (1 - 0.4 * DAY.moonLight)),
+      moving: () => S.moving || touchMove.id !== null || dragId !== null,
       free: () => player.active && view.mode === 'walk' && !S.blocked && !document.body.classList.contains('clean'),
       /** 不看說明卡，直接開始。 */
       begin() { player.active = true; },
       /** 玩家碰了這一頁：可以出聲了。 */
-      sound() { initAudio(); if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume(); } } });
+      sound() { initAudio(); if (audio.ctx && audio.ctx.state !== 'running') audio.ctx.resume(); },
+      map: (on) => toggleBigMap(on),
+      /** 真的打起來了：打中或被咬，或狼群合圍到 30 公尺內。 */
+      fighting: () => player.active && (inCombat() || packs.packs.some((p) => p.mode === 'hunt' && Math.hypot(packs.centroid(p)[0] - player.x, packs.centroid(p)[1] - player.z) < 30)) } });
   return seed;
 }).catch((err) => console.warn('[f028] seed-link 載入失敗，維持單機模式', err)) : null;
 
