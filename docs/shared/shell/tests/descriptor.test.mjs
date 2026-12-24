@@ -231,7 +231,7 @@ test('檢查模組是純函式，不碰頁面也不引用其他模組', () => {
 });
 
 // ---- 清單要跟得上 docs/shared/ ----
-const NOT_MOUNTED_NAMES = ['sky', 'near-weather', 'avatar', 'models', 'outline', 'sword-trail', 'town-life', 'water', 'group-photo', 'fps-meter', 'status-hud', 'feel', 'camera', 'dynres',
+const NOT_MOUNTED_NAMES = ['sky', 'near-weather', 'avatar', 'models', 'outline', 'sword-trail', 'town-life', 'water', 'group-photo', 'fps-meter', 'status-hud', 'feel', 'camera', 'dynres', 'seed-port',
   'shell', 'aincrad-ui', 'aincrad-hud', 'aincrad-save', 'desktop-input', 'acceptance', 'winter-christmas-pack'];
 
 const sharedDirs = async () => {

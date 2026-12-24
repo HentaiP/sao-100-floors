@@ -26,6 +26,7 @@ export const NOT_MOUNTED = {
   feel: '只算鏡頭偏移量，由樓層套用到自己的鏡頭',
   camera: '鏡頭碰撞，由樓層套用到自己的鏡頭',
   dynres: '動態解析度，由樓層套用到自己的繪圖',
+  'seed-port': '樓層的單層頁要放進 The Seed 的網站時才用，由樓層在自己的頁面載入',
   shell: '主程式本身',
   'aincrad-ui': '主程式直接使用（系統選單的外框和設定頁）；選單不算在開關裡',
   'aincrad-hud': '主程式直接使用',

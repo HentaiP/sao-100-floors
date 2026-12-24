@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Lets a floor be talked to inside The Seed's website (one plain ES module, no three.js). Tests (from the repository root): node --test \"docs/shared/seed-port/tests/*.test.mjs\""
+}

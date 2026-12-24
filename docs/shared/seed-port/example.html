@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>seed-port 範例</title>
+<!-- 同一個檔案演兩個角色：直接打開是「假的外殼」，框裡（網址有 ?shell=）是「場景」。真的外殼是另一個網站，框也鎖得更緊；要學接法，看 scene() 就好。 -->
+<style>
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#14181f;color:#eee}
+main{max-width:760px;margin:auto;padding:16px}iframe{display:block;width:100%;height:340px;border:1px solid #445;border-radius:8px}
+button{min-height:44px;margin:8px 6px 0 0;padding:0 16px;border:1px solid #678;border-radius:22px;background:#223;color:inherit;font:inherit}
+#talk{padding:10px 14px;margin-top:8px;border-radius:8px;background:#26303d}[hidden]{display:none!important}
+pre{height:150px;overflow:auto;margin:12px 0 0;padding:10px;border-radius:8px;background:#0c0f14;font-size:13px}
+canvas{display:block;touch-action:none}
+</style>
+<main hidden>
+  <p>方向鍵或在畫面上拖曳走路，靠近圓圈後按 E，或按下面的「跟誰說話」。</p>
+  <iframe title="場景"></iframe>
+  <button id="cue" hidden></button><button id="time">換成夜晚</button>
+  <div id="talk" hidden><span></span><button id="leave">離開</button></div>
+  <pre aria-label="外殼與場景說過的話"></pre>
+</main>
+<script type="module">
+import { connectShell } from './scene-port.js';
+const NAMES = { musician: '樂師', guard: '守衛' };
+if (new URLSearchParams(location.search).has('shell')) scene(); else shell();
+
+/** 場景：你的樓層要做的事都在這裡。 */
+function scene() {
+  const people = { musician: [120, 110], guard: [420, 210] }, me = { x: 260, y: 170 }, keys = new Set();
+  let night = false, paused = false, talking = null, beside = null, from = null, near = 1e9;
+  const port = connectShell({ npcs: Object.keys(people), progress: true,
+    onTalk({ open, npc }) { talking = open ? npc : null; keys.clear(); from = null; },
+    onPause(on) { paused = on; }, onTime(phase) { night = phase === 'night'; } });
+  port?.progress(1);                                            // 這裡沒有東西要載入
+
+  const canvas = document.body.appendChild(document.createElement('canvas')), g = canvas.getContext('2d');
+  const talk = () => { if (beside !== null) port?.meet(beside); };
+  addEventListener('keydown', (e) => { keys.add(e.key); if (e.code === 'KeyE' && !e.repeat) talk(); if (e.key.startsWith('Arrow')) e.preventDefault(); });
+  addEventListener('keyup', (e) => keys.delete(e.key)); addEventListener('blur', () => keys.clear());
+  canvas.onpointerdown = (e) => { from = [e.clientX, e.clientY, 0, 0]; canvas.setPointerCapture(e.pointerId); };
+  canvas.onpointermove = (e) => { if (from) { from[2] = Math.sign(Math.trunc((e.clientX - from[0]) / 12)); from[3] = Math.sign(Math.trunc((e.clientY - from[1]) / 12)); } };
+  canvas.onpointerup = canvas.onpointercancel = () => { from = null; };
+  (function frame() {
+    const [w, h] = [canvas.width = innerWidth, canvas.height = innerHeight];
+    if (!paused && talking === null) {
+      const dx = (from?.[2] ?? 0) + keys.has('ArrowRight') - keys.has('ArrowLeft'), dy = (from?.[3] ?? 0) + keys.has('ArrowDown') - keys.has('ArrowUp');
+      me.x += dx * 2; me.y += dy * 2;
+    }
+    me.x = Math.max(12, Math.min(w - 12, me.x)); me.y = Math.max(12, Math.min(h - 12, me.y));      // 視窗縮小後，人和玩家都還在畫面內
+    people.guard[0] = Math.min(420, w - 60);
+    [beside, near] = Object.entries(people).map(([npc, [x, y]]) => [npc, Math.hypot(x - me.x, y - me.y)]).sort((a, b) => a[1] - b[1])[0];
+    g.fillStyle = night ? '#10182a' : '#3d5a3d'; g.fillRect(0, 0, w, h);
+    if (near > 75) beside = null;
+    port?.near(beside);                                         // 每一格都說也沒關係，變了才會送
+    for (const [npc, [px, py]] of [...Object.entries(people), ['', [me.x, me.y]]]) { g.beginPath(); g.arc(px, py, npc ? 18 : 10, 0, 7); g.fillStyle = !npc ? '#fff' : npc === talking ? '#ffd479' : '#8fb6ff'; g.fill(); g.fillText(NAMES[npc] ?? '你', px - 12, py - 24); }
+    requestAnimationFrame(frame);
+  }());
+}
+
+/** 假的外殼：真的在 The Seed 的網站上，樓層不用寫這一段。 */
+function shell() {
+  const $ = (q) => document.querySelector(q), frame = $('iframe'), log = $('pre');
+  let port = null, night = false, beside = null;
+  const note = (who, m) => { log.textContent += `${who} ${JSON.stringify(m)}\n`; log.scrollTop = log.scrollHeight; };
+  const say = (m) => { note('外殼 →', m); port.postMessage(m); };
+  const talk = (npc) => { $('#talk').hidden = npc === null; $('#cue').hidden = npc !== null || beside === null; if (npc) $('#talk span').textContent = `正在跟${NAMES[npc]}說話（真的外殼這裡是輸入列與回答）`; say({ type: 'talk', open: npc !== null, ...(npc ? { npc, clear: 0.6 } : {}) }); if (npc === null) frame.focus(); };
+  addEventListener('message', (e) => {
+    if (e.source !== frame.contentWindow || e.data?.seed !== 'scene') return;
+    note('場景 →', e.data);
+    const line = new MessageChannel(); port = line.port1;
+    port.onmessage = ({ data }) => { note('場景 →', data); if (data.type === 'near') { beside = data.npc; $('#cue').hidden = beside === null; $('#cue').textContent = `跟${NAMES[beside]}說話`; } if (data.type === 'meet' && $('#talk').hidden) talk(data.npc); };
+    e.source.postMessage({ seed: 'shell', type: 'hello', version: 1, reducedMotion: false }, e.origin, [line.port2]);
+    say({ type: 'present', npcs: Object.keys(NAMES) }); say({ type: 'time', phase: 'noon', weather: null });
+  });
+  $('#cue').onclick = () => talk(beside); $('#leave').onclick = () => talk(null);
+  $('#time').onclick = (e) => { night = !night; e.target.textContent = night ? '換成中午' : '換成夜晚'; say({ type: 'time', phase: night ? 'night' : 'noon', weather: null }); };
+  $('main').hidden = false; frame.src = `?shell=${encodeURIComponent(location.origin)}`;
+}
+</script>
+</html>
