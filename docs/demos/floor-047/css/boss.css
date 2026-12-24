@@ -86,3 +86,63 @@ body.touch #bosshints{display:none}
   #bossswitch{bottom:calc(300px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   #bossthrow{bottom:calc(378px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
 }
+
+/* ── Boss 演出（boss-cinematic.js）：黑邊／介紹卡／階段橫幅／擊殺閃光 ── */
+#bosscine{position:fixed;inset:0;z-index:32;pointer-events:none;font-family:inherit}
+#bosscine .cinebar{position:absolute;left:0;right:0;height:0;background:#0a0510;transition:height .65s cubic-bezier(.6,0,.2,1)}
+#bosscine .cinebar.top{top:0}#bosscine .cinebar.bot{bottom:0}
+#bosscine.on .cinebar{height:min(11vh,86px)}
+#cinecard{position:absolute;left:50%;top:43%;transform:translate(-50%,-50%) scale(.94);
+  width:min(520px,90vw);text-align:center;padding:20px 30px 18px;opacity:0;visibility:hidden;
+  transition:opacity .55s,transform .55s,visibility .55s;
+  background:linear-gradient(165deg,rgba(46,14,38,.88),rgba(16,10,28,.92));
+  border:1px solid rgba(255,183,207,.65);border-top:4px solid #f24f8e;border-bottom:4px solid #f2a81d;
+  clip-path:polygon(18px 0,100% 0,100% calc(100% - 18px),calc(100% - 18px) 100%,0 100%,0 18px);
+  box-shadow:0 26px 80px rgba(0,0,0,.7)}
+#cinecard.on{opacity:1;visibility:visible;transform:translate(-50%,-50%) scale(1)}
+#cinecard small{font-size:10.5px;font-weight:900;letter-spacing:.5em;color:#ffd98a}
+#cinecard h2{margin:8px 0 2px;font-family:"Noto Serif TC",serif;font-size:clamp(28px,6vw,44px);
+  letter-spacing:.22em;color:#fff0f6;text-shadow:0 3px 12px #000,0 0 36px rgba(242,79,142,.85)}
+#cinecard .en{font-size:11px;font-weight:900;letter-spacing:.34em;color:#ffc4dc}
+#cinecard .threat{margin:14px 0 4px;font-size:15px;letter-spacing:.14em;color:#ffe9f2;
+  font-family:"Noto Serif TC",serif}
+#cinecard .hpwrap{margin-top:14px}
+#cinecard .hpwrap span{font-size:11px;font-weight:900;letter-spacing:.3em;color:#ffd98a}
+#cinecard .hptrack{display:flex;gap:4px;margin-top:6px}
+#cinecard .hptrack i{flex:1;height:10px;transform-origin:left;transform:scaleX(0);
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%)}
+#cinecard .hptrack i:nth-child(1){background:linear-gradient(180deg,#ffb7d4,#f24f8e)}
+#cinecard .hptrack i:nth-child(2){background:linear-gradient(180deg,#e8c4ff,#a85fd8)}
+#cinecard .hptrack i:nth-child(3){background:linear-gradient(180deg,#ffe9a8,#f2a81d)}
+#cinecard.on .hptrack i{animation:cinehp .8s cubic-bezier(.2,.8,.2,1) forwards}
+#cinecard.on .hptrack i:nth-child(2){animation-delay:.14s}
+#cinecard.on .hptrack i:nth-child(3){animation-delay:.28s}
+@keyframes cinehp{to{transform:scaleX(1)}}
+#cineskip{position:absolute;right:18px;bottom:calc(min(11vh,86px) + 14px);font-size:12px;
+  font-weight:800;letter-spacing:.18em;color:#ffe9f2;text-shadow:0 2px 6px #000;
+  opacity:0;transition:opacity .4s}
+#cineskip.on{opacity:.9;animation:bosspulse 1s ease-in-out infinite alternate}
+#cinebanner{position:absolute;left:0;right:0;top:30%;text-align:center;opacity:0;pointer-events:none}
+#cinebanner small{display:block;font-size:11px;font-weight:900;letter-spacing:.6em;color:#ffd98a;
+  text-shadow:0 2px 8px #000}
+#cinebanner b{display:block;margin-top:6px;font-family:"Noto Serif TC",serif;
+  font-size:clamp(30px,6.5vw,52px);letter-spacing:.34em;color:#fff0f6;
+  text-shadow:0 3px 12px #000,0 0 40px rgba(242,79,142,.9)}
+#cinebanner.on{animation:cinebanner 2.2s ease forwards}
+@keyframes cinebanner{0%{opacity:0;transform:scale(1.12)}14%{opacity:1;transform:scale(1)}
+  78%{opacity:1}100%{opacity:0;transform:scale(.985)}}
+#cineflash{position:absolute;inset:0;opacity:0;pointer-events:none;
+  background:radial-gradient(ellipse at center,rgba(255,240,246,.95),rgba(255,183,207,.55) 55%,transparent 78%)}
+#cineflash.go{animation:cineflash .85s ease-out forwards}
+@keyframes cineflash{0%{opacity:0}12%{opacity:1}100%{opacity:0}}
+/* 血條白條殘影：u=延遲白條，i=即時血量 */
+#bosssegs .seg{position:relative}
+#bosssegs .seg u{position:absolute;inset:0;display:block;width:100%;background:#fff;
+  opacity:.85;transition:width .95s cubic-bezier(.2,.7,.3,1) .28s}
+#bosssegs .seg i{position:relative;transition:width .16s}
+#bosssegs.noanim .seg u,#bosssegs.noanim .seg i{transition:none}
+/* 結算窗特效：花瓣邊光＋入場彈跳 */
+#bossresult.on{animation:brpop .65s cubic-bezier(.2,1.4,.3,1);
+  box-shadow:0 24px 70px rgba(0,0,0,.65),0 0 0 1px rgba(255,183,207,.35),0 0 64px rgba(242,79,142,.45)}
+@keyframes brpop{0%{transform:translate(-50%,-42%) scale(.88);opacity:0}
+  100%{transform:translate(-50%,-50%) scale(1);opacity:1}}

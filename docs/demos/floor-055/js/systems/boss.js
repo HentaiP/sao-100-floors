@@ -28,13 +28,15 @@ const B = {
   exposedT: 0, staggerT: 0, speedNow: 0, phaseWalk: 0, animT: 0, doorOpen: 0,
   target: { x: 0, z: 0, yaw: 0 }, locked: false, fightT: 0, active: false,
   registered: false, cleared: false, summonCd: 8, ventCd: 0, smokeT: 0, sparkT: 0,
+  rainCd: 10, seenIntro: false,
 };
-const P = { dodgeT: 0, iframeT: 0, dodgeCd: 0, blocking: false, blockT: 0, blockHeld: false };
+const P = { dodgeT: 0, iframeT: 0, dodgeCd: 0, blocking: false, blockT: 0, blockHeld: false, buffT: 0 };
 let rig, arenaGroup, gateBars, gateCol, lavaMat, lavaRing, centerLight, gateLight;
 let banners = [], bellows = [], loads = [], valves = [], piles = [], anvils = [];
 let minions = [], projectiles = [], waves = [], floats = [], tele = {};
 let ui = {}, record = { clears: 0, best: null, la: false };
 let gateOpenAmt = 1, gateTarget = 1, introT = 0, deathHandled = false;
+let bgmToken = 0, rainSafeT = 0; // BGM 延遲切換代幣 / 熔雨安全圈計時
 
 const dist2 = (x1, z1, x2, z2) => Math.hypot(x1 - x2, z1 - z2);
 const inArena = () => dist2(kernel.player.pos.x, kernel.player.pos.z, A.x, A.z) < A.radius + 3
@@ -58,12 +60,14 @@ function buildUI() {
       <div class="bi-floor">AINCRAD · FLOOR 55 · LABYRINTH BOSS</div>
       <div class="bi-name">${C.name}</div>
       <div class="bi-title">${C.title}</div>
+      <div class="bi-threat">${C.presentation.threat}</div>
       <div class="bi-rule"></div>
       <div class="bi-credit">${C.credit}</div>
     </div>
     <div id="bossSwitch"></div>
     <div id="bossHeatVig"></div>
     <div id="bossCongrats">
+      <div class="bc-rays"></div>
       <div class="bc-big">CONGRATULATIONS</div>
       <div class="bc-sub">第 55 層守層 Boss 討伐完成</div>
       <div class="bc-la" id="bcLA"></div>
@@ -144,10 +148,10 @@ function buildArena() {
   const RB = (w, h, d, r) => new T.RoundedBoxGeometry(w, h, d, 2, r || 0.08);
 
   /* 平台本體 + 下部熔爐錐 + 支柱 + 連塔鐵鏈 */
-  add(new T.CylinderGeometry(29, 27, 2.2, 36), MAT.stone, A.x, A.y - 1.1, A.z);
+  add(new T.CylinderGeometry(31.5, 29.5, 2.2, 40), MAT.stone, A.x, A.y - 1.1, A.z);
   add(new T.CylinderGeometry(27, 7, 15, 24), ironDark, A.x, A.y - 9.5, A.z);
   add(new T.CylinderGeometry(7, 3.5, 9, 16), MAT.darkSteel, A.x, A.y - 21, A.z);
-  add(new T.TorusGeometry(28.6, 0.5, 8, 44), MAT.brass, A.x, A.y - 0.4, A.z, { rx: Math.PI / 2 });
+  add(new T.TorusGeometry(31.1, 0.5, 8, 48), MAT.brass, A.x, A.y - 0.4, A.z, { rx: Math.PI / 2 });
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2 + Math.PI / 4;
     const px = A.x + Math.cos(a) * 21, pz = A.z + Math.sin(a) * 21;
@@ -193,8 +197,8 @@ function buildArena() {
     const wx = A.x + Math.sin(a) * A.wallR, wz = A.z + Math.cos(a) * A.wallR;
     const isGate = Math.abs(kernel.angDiff(a, -Math.PI / 2)) < 0.24;
     if (!isGate) {
-      add(RB(6.1, A.wallH, 1.5, 0.1), MAT.stone, wx, A.y + A.wallH / 2, wz, { ry: a });
-      add(new T.BoxGeometry(6.3, 0.7, 2.0), MAT.darkSteel, wx, A.y + A.wallH + 0.3, wz, { ry: a });
+      add(RB(6.7, A.wallH, 1.5, 0.1), MAT.stone, wx, A.y + A.wallH / 2, wz, { ry: a });
+      add(new T.BoxGeometry(6.9, 0.7, 2.0), MAT.darkSteel, wx, A.y + A.wallH + 0.3, wz, { ry: a });
       if (i % 2 === 0) {
         add(RB(1.3, A.wallH * 0.82, 1.1, 0.09), MAT.steel,
           A.x + Math.sin(a) * (A.wallR - 1.15), A.y + A.wallH * 0.41,
@@ -205,7 +209,7 @@ function buildArena() {
       if (i % 4 === 2) add(new T.BoxGeometry(0.55, 1.7, 0.18), MAT.lampGlow,
         A.x + Math.sin(a) * (A.wallR - 0.85), A.y + 9.5, A.z + Math.cos(a) * (A.wallR - 0.85), { ry: a });
     }
-    kernel.solid(wx, wz, 6.4, 2.2, A.y, A.y + A.wallH + 2, a);
+    kernel.solid(wx, wz, 7.0, 2.2, A.y, A.y + A.wallH + 2, a);
   }
   /* 大門門框 + 招牌 */
   const gx = A.x - A.wallR;
@@ -223,7 +227,7 @@ function buildArena() {
 
   /* 多層鐵架看台（三層環形階梯 + 座席 + 欄杆），牆外高處俯瞰 */
   for (let tier = 0; tier < 3; tier++) {
-    const r = 29 + tier * 3.1, y = A.y + 8.5 + tier * 4.2;
+    const r = 31.5 + tier * 3.1, y = A.y + 8.5 + tier * 4.2;
     for (let i = 0; i < 24; i++) {
       const a = i / 24 * Math.PI * 2;
       if (Math.abs(kernel.angDiff(a, -Math.PI / 2)) < 0.3 && tier === 0) continue;
@@ -251,14 +255,14 @@ function buildArena() {
   /* 四座熔爐（ cardinal 方向，爐口熔光 + 煙囪） */
   for (let i = 0; i < 4; i++) {
     const a = i / 4 * Math.PI * 2;
-    const fx = A.x + Math.sin(a) * 23.6, fz = A.z + Math.cos(a) * 23.6;
+    const fx = A.x + Math.sin(a) * 25.7, fz = A.z + Math.cos(a) * 25.7;
     add(RB(4.6, 6.4, 3.2, 0.2), MAT.stone, fx, A.y + 3.2, fz, { ry: a });
     add(new T.CylinderGeometry(0.8, 1.1, 6.5, 12), ironDark, fx, A.y + 9.4, fz);
     add(new T.TorusGeometry(0.95, 0.16, 8, 18), MAT.brass, fx, A.y + 12.4, fz, { rx: Math.PI / 2 });
     add(new T.CircleGeometry(1.35, 20), lavaMat,
-      A.x + Math.sin(a) * 21.9, A.y + 2.6, A.z + Math.cos(a) * 21.9, { ry: a + Math.PI });
+      A.x + Math.sin(a) * 23.9, A.y + 2.6, A.z + Math.cos(a) * 23.9, { ry: a + Math.PI });
     add(new T.TorusGeometry(1.45, 0.18, 8, 22), MAT.brass,
-      A.x + Math.sin(a) * 21.9, A.y + 2.6, A.z + Math.cos(a) * 21.9, { ry: a + Math.PI });
+      A.x + Math.sin(a) * 23.9, A.y + 2.6, A.z + Math.cos(a) * 23.9, { ry: a + Math.PI });
     kernel.solid(fx, fz, 4.8, 3.6, A.y, A.y + 7, a);
   }
 
@@ -285,6 +289,13 @@ function buildArena() {
   });
 
 
+  /* 打磨新增（動態/Instanced，不進 mergeStatic）：看台觀眾+旗幟、地面熔裂、
+     熔渣柱/鍛爐餘燼、全場熔雨池 */
+  kernel.bossPolish.buildAudience(arenaGroup);
+  kernel.bossPolish.buildGroundCracks(arenaGroup);
+  kernel.bossPolish.buildArenaProps(arenaGroup);
+  kernel.bossPolish.buildRainPool(arenaGroup);
+
   /* 封門柵欄（動畫件） */
   gateBars = new T.Group(); gateBars.position.set(gx, A.y, A.z); arenaGroup.add(gateBars);
   const gb = new T.Group();
@@ -303,7 +314,7 @@ function buildArena() {
   gateCol.off = true;
 
   buildGadgets(add, RB, ironDark);
-  kernel.deck(A.x, A.z, 56, 56, A.y);
+  kernel.deck(A.x, A.z, 60, 60, A.y);
 
   /* 場內光源（2 盞無陰影 + Boss 核心光；過熱時轉紅） */
   centerLight = new T.PointLight(0xff8a3e, 520, 62, 1.9);
@@ -342,6 +353,7 @@ function buildGadgets(add, RB, ironDark) {
     kernel.mergeStatic(bag);
     kernel.solid(bx, bz, 3.6, 2.6, A.y, A.y + 5, a);
     bellows.push({ g, bag, x: bx, z: bz, a, cd: 0, pumpT: 0,
+      status: kernel.bossPolish.makeStatusLight(arenaGroup, bx, A.y + 5.7, bz),
       leverX: bx + Math.sin(a + Math.PI) * -2.6, leverZ: bz + Math.cos(a + Math.PI) * -2.6 });
   });
   /* 吊鉤重物（南北吊梁下）：斬斷牆邊絞盤鎖鏈，重物砸落 */
@@ -372,11 +384,12 @@ function buildGadgets(add, RB, ironDark) {
     kernel.mergeStatic(winch);
     kernel.solid(wx, wz, 1.8, 1.2, A.y, A.y + 2.2);
     loads.push({ g, load, chain, x: lx, z: lz, winchX: wx, winchZ: wz, lockGlow,
+      status: kernel.bossPolish.makeStatusLight(arenaGroup, wx, A.y + 3.1, wz),
       state: "hung", y: 11.5, vy: 0, timer: 0 });
   });
   /* 熔爐閥門（東/西牆）：開啟噴火柱扇形 */
   [[Math.PI / 2], [-Math.PI / 2 + 0.62]].forEach(([a]) => {
-    const vx = A.x + Math.sin(a) * 22.6, vz = A.z + Math.cos(a) * 22.6;
+    const vx = A.x + Math.sin(a) * 25.2, vz = A.z + Math.cos(a) * 25.2;
     const g = new T.Group(); g.position.set(vx, A.y, vz); g.rotation.y = a + Math.PI;
     arenaGroup.add(g);
     const body = new T.Group(); g.add(body);
@@ -397,7 +410,8 @@ function buildGadgets(add, RB, ironDark) {
     jet.rotation.x = -Math.PI / 2; jet.position.set(0, 2.9, 1.6 + C.gadgets.valve.range / 2);
     jet.visible = false; g.add(jet);
     kernel.solid(vx, vz, 2.2, 2.2, A.y, A.y + 3.6, a);
-    valves.push({ g, jet, wheel, x: vx, z: vz, yaw: a + Math.PI, cd: 0, onT: 0 });
+    valves.push({ g, jet, wheel, x: vx, z: vz, yaw: a + Math.PI, cd: 0, onT: 0,
+      status: kernel.bossPolish.makeStatusLight(arenaGroup, vx, A.y + 4.7, vz) });
   });
   /* 鑄錠堆（可擊碎，掉柯爾/回復結晶） */
   for (let i = 0; i < 4; i++) {
@@ -479,6 +493,14 @@ function showDanger(x, z, r, t) {
   tele.dangerRing.position.set(x, A.y + 0.15, z); tele.dangerRing.scale.set(r, r, 1);
 }
 function hideDanger() { tele.danger.visible = tele.dangerRing.visible = false; }
+/* 清掉全部招式標示：危險圈/扇形/安全圈/熔雨落點（含下落中的熔鐵）。
+   擊殺、失衡中斷、重置時呼叫，避免結算後紅圈殘留。 */
+function clearTelegraphs() {
+  hideDanger(); tele.fan.visible = false;
+  tele.safe.forEach(s => { s.s.visible = s.r.visible = false; });
+  kernel.bossPolish.rainPool.forEach(d => kernel.bossPolish.rainHide(d));
+  rainSafeT = 0;
+}
 function spawnWave(x, z, maxR, dmg) {
   const w = waves.find(o => !o.active) || waves[0];
   w.active = true; w.r = 0.6; w.maxR = maxR; w.x = x; w.z = z; w.dmg = dmg; w.hitDone = false;
@@ -494,13 +516,16 @@ function hurtBoss(dmg, crit, hx, hz, opts = {}) {
   B.hp = Math.max(0, B.hp - final);
   if (!B.overheated && B.state !== "exposed") B.heat = Math.min(C.heat.max, B.heat + heatFromDamage(final));
   kernel.dmgNumber(hx !== undefined ? hx : B.x, A.y + 4.6, hz !== undefined ? hz : B.z, final, crit || exposed);
-  kernel.burst(B.x + Math.sin(B.yaw) * 1.6, A.y + 3.4, B.z + Math.cos(B.yaw) * 1.6,
-    crit ? 26 : 15, exposed ? 0xffd24d : 0xffa63e, 5, 2.4);
+  /* 命中點粒子 + 方向 flinch（打磨模組） */
+  kernel.bossPolish.onHit(hx !== undefined ? hx : B.x, A.y + 3.5,
+    hz !== undefined ? hz : B.z, crit || exposed, kernel.player.yaw, B.yaw);
   kernel.sfx(crit ? "crit" : "hit");
   kernel.shake = Math.max(kernel.shake, crit ? 0.3 : 0.17);
   if (!opts.noHitstop) kernel.hitstopT = Math.max(kernel.hitstopT || 0, C.hitstop.hit);
   const barsAfter = barsLeft(B.hp);
+  const phaseBefore = B.phase;
   if (barsAfter < barsBefore && B.hp > 0) {
+    kernel.bossPolish.onBarBroken(barsAfter, B); // 掉甲片/裂紋熔光累積
     kernel.hitstopT = Math.max(kernel.hitstopT || 0, C.hitstop.phase);
     kernel.toast(`血條擊破 · 剩 ${barsAfter} 條`, barsAfter === C.phaseAtBars[1]
       ? "第二階段——君主喚醒鑄鐵蠍，爐火升騰。" : barsAfter === C.phaseAtBars[2]
@@ -509,6 +534,7 @@ function hurtBoss(dmg, crit, hx, hz, opts = {}) {
     kernel.burst(B.x, A.y + 4, B.z, 70, 0xff8a30, 8, 4);
   }
   B.phase = phaseForHp(B.hp);
+  if (B.phase > phaseBefore && B.hp > 0) kernel.bossPolish.onPhase(B.phase, B); // 氣場+地面熔裂
   if (opts.stagger && B.state !== "exposed") staggerBoss(opts.stagger);
   refreshBossBar();
   if (B.hp <= 0) startVictory();
@@ -517,11 +543,12 @@ function hurtBoss(dmg, crit, hx, hz, opts = {}) {
 
 function staggerBoss(secs) {
   if (B.state === "dying" || B.state === "dead" || B.state === "exposed") return;
-  B.state = "stagger"; B.t = secs; hideDanger(); tele.fan.visible = false;
+  B.state = "stagger"; B.t = secs; clearTelegraphs(); /* 中斷招式清舊標示（含熔雨落點） */
   showSwitch("Switch！君主失衡——繞到核心正面輸出", 2.4);
 }
 
 function hurtPlayerFromBoss(amount, fromX, fromZ, source) {
+  if (B.state === "intro" || B.state === "dying" || B.state === "dead") return; // 演出中不受傷
   kernel.damagePlayer(amount, fromX, fromZ, source);
 }
 
@@ -531,7 +558,7 @@ function bossApplyHit(orig) {
     const hitAny = orig();
     const p = kernel.player;
     if (!inArena()) return hitAny;
-    const base = [1500, 1650, 2400][p.combo];
+    const base = [1500, 1650, 2400][p.combo] * (P.buffT > 0 ? C.arenaProps.emberBuff.dmgMul : 1);
     const inArc = (x, z, r) => {
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
       return d < 3.1 + r && Math.abs(kernel.angDiff(p.yaw, Math.atan2(dx, dz))) < 1.25;
@@ -561,6 +588,9 @@ function bossApplyHit(orig) {
     for (const pile of piles) {
       if (pile.alive && inArc(pile.x, pile.z, 0.8)) { breakPile(pile); return true; }
     }
+    for (const slag of kernel.bossPolish.slag) {
+      if (slag.alive && inArc(slag.x, slag.z, 0.9)) { breakSlag(slag); return true; }
+    }
     return hitAny;
   };
 }
@@ -569,6 +599,7 @@ function bossApplyHit(orig) {
 function bossDamagePlayer(orig) {
   return function (amount, fromX, fromZ, source, soft) {
     const p = kernel.player;
+    if (inArena() && (B.state === "intro" || B.state === "dying")) return; // 演出中無敵
     if (!soft && p.hp > 0 && inArena()) {
       if (P.iframeT > 0) {
         floatText(p.pos.x, p.pos.y + 2.3, p.pos.z, "閃避！", "dodge");
@@ -615,6 +646,10 @@ function useBellows(b) {
     kernel.toast("冷風灌入爐心", "核心冷卻變慢，弱點窗口延長。", 2.6);
   } else if (eff.forceVent && B.active) {
     B.overheated = false; B.overheatT = 0;
+    /* 過熱拉風箱順手清熔雨紅圈（含下落中熔鐵）；須在 startVent 前清，
+       否則 clearTelegraphs 會一併藏掉排氣剛顯示的鐵砧安全圈，
+       rainSafeT 歸零也避免舊計時提早藏掉排氣安全圈。 */
+    clearTelegraphs();
     startVent();
     kernel.toast("風箱壓制", "冷風逼君主提前排氣——站進鐵砧安全圈！", 3);
   } else if (B.active) {
@@ -670,6 +705,29 @@ function breakPile(pile) {
   kernel.refreshHUD();
 }
 
+function breakSlag(slag) {
+  slag.alive = false; slag.timer = C.arenaProps.slagPillar.respawn;
+  slag.g.visible = false; if (slag.col) slag.col.off = true;
+  kernel.sfx("shatter"); kernel.shake = Math.max(kernel.shake, 0.3);
+  kernel.burst(slag.x, A.y + 1.8, slag.z, 60, 0xbfe4f6, 6, 4);
+  kernel.burst(slag.x, A.y + 1.2, slag.z, 34, 0xff8a30, 5, 3);
+  if (B.active && !B.overheated) B.heat = Math.max(0, B.heat - C.arenaProps.slagPillar.heatCut);
+  kernel.player.col += C.arenaProps.slagPillar.col;
+  kernel.toast("熔渣柱擊碎", `蒸汽噴湧壓低爐心熱量 · ${C.arenaProps.slagPillar.col} 柯爾`, 2.4);
+  kernel.refreshHUD(); refreshBossBar();
+}
+function useBuff() {
+  const buff = kernel.bossPolish.buff;
+  if (!buff || buff.cd > 0) {
+    kernel.toast("鍛爐餘燼", `餘燼回燃中，還需 ${Math.ceil(buff ? buff.cd : 0)} 秒。`, 1.8); return;
+  }
+  buff.cd = C.arenaProps.emberBuff.cd;
+  P.buffT = C.arenaProps.emberBuff.dur;
+  kernel.sfx("heal");
+  kernel.burst(buff.x, A.y + 2, buff.z, 52, 0xffc46a, 4.5, 4.5);
+  showSwitch(`鍛爐餘燼：劍技傷害 +25%（${C.arenaProps.emberBuff.dur} 秒）`, 3);
+}
+
 function killMinion(m) {
   m.dead = true; m.rig.g.visible = false;
   kernel.sfx("shatter");
@@ -703,13 +761,15 @@ function resetBoss() {
   B.hp = bossMaxHp(); B.phase = 1; B.bars = C.bars; B.heat = 0;
   B.overheated = false; B.overheatT = 0; B.exposedT = 0; B.state = "dormant";
   B.x = A.x + 13; B.z = A.z; B.yaw = -Math.PI / 2; B.cd = 2.2; B.summonCd = 9;
-  B.active = false; B.fightT = 0; B.doorOpen = 0;
+  B.active = false; B.fightT = 0; B.doorOpen = 0; B.rainCd = 10; P.buffT = 0;
   kernel.bossFightActive = false;
+  kernel.bossPolish.finishCinematic();
+  kernel.bossPolish.resetDamage();
+  kernel.bossPolish.hideDeath();
   minions.forEach(m => { m.dead = true; m.rig.g.visible = false; });
   projectiles.forEach(p => { p.active = false; p.m.visible = false; p.mark.visible = false; });
   waves.forEach(w => { w.active = false; w.m.visible = false; });
-  hideDanger(); tele.fan.visible = false;
-  tele.safe.forEach(s => { s.s.visible = s.r.visible = false; });
+  clearTelegraphs();
   ui.bar.style.display = "none"; ui.heatVig.style.opacity = "0";
   if (rig) { rig.g.visible = true; rig.g.rotation.set(0, B.yaw, 0); rig.g.position.set(B.x, A.y, B.z); }
   refreshBossBar();
@@ -726,9 +786,13 @@ function enterBoss() {
     p.pos.set(A.x - 19.5, A.y, A.z); p.vel.set(0, 0, 0);
     p.yaw = Math.PI / 2; kernel.camYaw = Math.PI / 2; kernel.camPitch = 0.12;
     f.style.transition = "opacity 1s"; f.style.opacity = "0";
-    B.state = "intro"; B.t = 3.4; introT = 3.4;
+    const repeat = B.cleared || B.seenIntro;
+    B.state = "intro";
+    B.t = introT = kernel.bossPolish.startIntro(B, repeat); // 運鏡 5.2s / 重打 2.6s，可跳過
+    B.seenIntro = true;
     gateTarget = 0;
     ui.intro.classList.add("on");
+    ui.bar.style.display = "block"; ui.bar.classList.add("enter"); refreshBossBar();
     kernel.sfx("gate");
     kernel.setObjective("討伐裂谷鑄鐵君主：看地面預警閃避（C）、格擋彈反（V），過熱排氣時站鐵砧安全圈，核心暴露時全力輸出。風箱／吊鉤／閥門皆可利用。");
     kernel.toast("熔爐競技場", "大門封閉——出征登記已受理，活著回來銷名。", 3.4);
@@ -736,7 +800,11 @@ function enterBoss() {
 }
 
 function leaveBoss(reason) {
+  /* 出口等君主倒下（dead）且演出結束才開放：未倒下/演出中一律不離場，
+     避免擊殺鏡頭跳過或結束後、結算完成前按 E 被算成撤退重置君主。 */
+  if (B.state !== "dead" || kernel.bossPolish.isCinematic()) return;
   const p = kernel.player;
+  kernel.bossPolish.finishCinematic();
   resetBoss();
   gateTarget = 1;
   const f = kernel.$("flash");
@@ -758,12 +826,15 @@ function leaveBoss(reason) {
 
 function startVictory() {
   B.state = "dying"; B.t = 2.4; B.active = false;
-  kernel.bossFightActive = false;
+  /* BGM 不搶先切走：保持 bossFightActive，結算後才 crossfade（既有介面） */
+  const token = ++bgmToken;
+  setTimeout(() => { if (token === bgmToken && B.state !== "intro" && !B.active)
+    kernel.bossFightActive = false; }, C.presentation.bgmDelayVictory * 1000);
+  kernel.bossPolish.startKill(B); // 慢動作+鏡頭拉近+熔火爆發
   kernel.hitstopT = Math.max(kernel.hitstopT || 0, C.hitstop.kill);
   kernel.sfx("shatter"); kernel.sfx("roar");
   kernel.shake = Math.max(kernel.shake, 0.8);
-  hideDanger(); tele.fan.visible = false;
-  tele.safe.forEach(s => { s.s.visible = s.r.visible = false; });
+  clearTelegraphs(); /* 熔雨前搖/下落中擊殺也不留紅圈 */
   minions.forEach(m => { if (!m.dead) killMinion(m); });
   const secs = Math.round(B.fightT);
   const first = record.clears === 0;
@@ -785,10 +856,12 @@ function startVictory() {
       `${col.toLocaleString("en-US")} 柯爾${first ? ` · 水晶錠 ×${C.reward.ingot}` : ""} · ` +
       `累計討伐 ${record.clears} 次 · 最佳 ${record.best} 秒`;
     ui.congrats.classList.add("on");
-    kernel.sfx("chime");
+    kernel.sfx("chime"); // 勝利 stinger（既有介面）
+    kernel.bossPolish.celebrate(B);
     setTimeout(() => ui.congrats.classList.remove("on"), 6500);
-  }, 1500);
-  gateTarget = 1;
+  }, 2500);
+  /* 封門等君主倒下（dying -> dead）才開，見 updateBossAI；不用固定計時，
+     避免慢動作/跳過鏡頭造成門先開、出口卻被算成撤退。 */
   kernel.setObjective("君主討伐完成！回塔門向妮雅銷名——總部公告與商隊夜路都等著這個消息。");
   setTimeout(() => kernel.toast("血盟騎士團總部公告",
     "55 層守層 Boss「裂谷鑄鐵君主」討伐完成。格朗札姆⇄帕尼補給線夜間通行恢復。", 5), 2600);
@@ -811,6 +884,8 @@ function startVent() {
 function chooseMove() {
   const d = playerDist();
   const aliveMinions = minions.filter(m => !m.dead).length;
+  if (B.phase >= C.moves.moltenRain.phase && B.rainCd <= 0 && d > 6 &&
+      Math.random() < 0.8) return "moltenRain";
   if (B.phase >= C.moves.summon.phase && B.summonCd <= 0 &&
       aliveMinions < C.moves.summon.cap && d > 7) return "summon";
   if (d <= C.moves.slam.range && (d < 7.5 || Math.random() < 0.55)) return "slam";
@@ -832,6 +907,29 @@ function startMove(move) {
   } else if (move === "summon") {
     kernel.sfx("roar"); kernel.shake = Math.max(kernel.shake, 0.4);
     kernel.toast("君主召喚", "鑄鐵蠍從熔爐溝渠爬出——先清小怪，或用吊鉤重物一鍋端。", 2.8);
+  } else if (move === "moltenRain") {
+    kernel.sfx("roar"); kernel.shake = Math.max(kernel.shake, 0.5);
+    showSwitch("全場熔雨！離開紅色落點圈——鐵砧藍圈是安全區", 3.2);
+    kernel.toast("熔心狂怒", "君主引爆爐心，熔鐵將覆蓋全場。", 2.8);
+    /* 落點生成：避開鐵砧安全圈與 Boss 本體，落點間保持間隔留走位縫 */
+    const drops = kernel.bossPolish.rainPool;
+    drops.forEach(d => kernel.bossPolish.rainHide(d));
+    let placed = 0, guard = 0;
+    while (placed < C.moves.moltenRain.blobs && guard++ < 300) {
+      const a = kernel.rr(0, Math.PI * 2), r = Math.sqrt(Math.random()) * 19.5;
+      const x = A.x + Math.sin(a) * r, z = A.z + Math.cos(a) * r;
+      if (anvils.some(an => dist2(x, z, an.x, an.z) < 5.4)) continue;
+      if (dist2(x, z, B.x, B.z) < 4.2) continue;
+      if (drops.some(d => d.active && dist2(x, z, d.x, d.z) < 4.6)) continue;
+      const drop = drops[placed++];
+      drop.active = true; drop.falling = false; drop.x = x; drop.z = z;
+      kernel.bossPolish.rainMark(drop, 0);
+    }
+    tele.safe.forEach((sf, i) => {
+      sf.s.visible = sf.r.visible = true;
+      sf.s.position.set(anvils[i].x, A.y + 0.16, anvils[i].z);
+      sf.r.position.set(anvils[i].x, A.y + 0.17, anvils[i].z);
+    });
   }
   refreshBossBar();
 }
@@ -871,26 +969,38 @@ function strikeMove() {
     for (const m of minions) {
       if (!m.dead || spawned >= 2) continue;
       const a = kernel.rr(0, Math.PI * 2);
-      m.x = kernel.clamp(B.x + Math.sin(a) * 6, A.x - 19, A.x + 19);
-      m.z = kernel.clamp(B.z + Math.cos(a) * 6, A.z - 19, A.z + 19);
+      m.x = kernel.clamp(B.x + Math.sin(a) * 6, A.x - 21.5, A.x + 21.5);
+      m.z = kernel.clamp(B.z + Math.cos(a) * 6, A.z - 21.5, A.z + 21.5);
       m.hp = C.minion.hp; m.dead = false; m.state = "rise"; m.t = 0.9; m.atkCd = 1.2;
       m.rig.g.visible = true;
       kernel.burst(m.x, A.y + 0.8, m.z, 40, 0xff8a30, 5, 4);
       spawned++;
     }
     kernel.sfx("slam");
+  } else if (move === "moltenRain") {
+    B.rainCd = C.moves.moltenRain.cd;
+    rainSafeT = C.moves.moltenRain.fall + 0.3;
+    kernel.sfx("breath"); kernel.shake = Math.max(kernel.shake, 0.45);
+    kernel.bossPolish.rainPool.forEach(drop => {
+      if (!drop.active) return;
+      drop.falling = true; drop.t = 0;
+      drop.m.visible = true;
+      drop.m.position.set(drop.x, A.y + 24, drop.z);
+    });
+    kernel.burst(B.x, A.y + 5.5, B.z, 80, 0xff7a26, 7, 6);
   }
 }
 
 function updateBossAI(t, dt) {
   const p = kernel.player;
   if (B.state === "intro") {
-    B.t -= dt;
+    B.t -= (kernel.rawDt || dt); // 演出以真實時間計（慢幀不拖長）
     if (B.t <= 0) {
-      B.active = true; kernel.bossFightActive = true;
+      B.active = true; kernel.bossFightActive = true; bgmToken++;
       B.state = "chase"; B.cd = 1.6;
-      ui.bar.style.display = "block"; refreshBossBar();
-      kernel.sfx("roar"); kernel.shake = Math.max(kernel.shake, 0.7);
+      kernel.bossPolish.finishCinematic(); // 平滑還控制（相機 lerp 回玩家）
+      ui.bar.style.display = "block"; ui.bar.classList.remove("enter"); refreshBossBar();
+      kernel.shake = Math.max(kernel.shake, 0.45);
       kernel.burst(B.x, A.y + 4.5, B.z, 90, 0xff8a30, 9, 5);
       setTimeout(() => ui.intro.classList.remove("on"), 700);
       showSwitch("Switch 戰術：閃避 C · 格擋/彈反 V · 機關皆可利用", 3.4);
@@ -899,7 +1009,7 @@ function updateBossAI(t, dt) {
   }
   if (!B.active && B.state !== "dying") return;
   if (B.active) B.fightT += dt;
-  B.summonCd -= dt;
+  B.summonCd -= dt; B.rainCd -= dt;
   const toPlayer = Math.atan2(p.pos.x - B.x, p.pos.z - B.z);
   const d = playerDist();
   B.speedNow = 0;
@@ -934,7 +1044,7 @@ function updateBossAI(t, dt) {
       B.speedNow = Math.abs(strafe);
     }
     const dc = dist2(B.x, B.z, A.x, A.z);
-    if (dc > 20) { B.x = A.x + (B.x - A.x) / dc * 20; B.z = A.z + (B.z - A.z) / dc * 20; }
+    if (dc > 22) { B.x = A.x + (B.x - A.x) / dc * 22; B.z = A.z + (B.z - A.z) / dc * 22; }
     B.cd -= dt;
     if (B.cd <= 0 && p.hp > 0) {
       const move = chooseMove();
@@ -957,6 +1067,15 @@ function updateBossAI(t, dt) {
       tele.fan.material.opacity = 0.22 + Math.sin(t * 14) * 0.08;
     } else if (B.move === "summon") {
       showDanger(B.x, B.z, 7.5, t);
+    } else if (B.move === "moltenRain") {
+      B.yaw = kernel.angLerp(B.yaw, toPlayer, dt * 2);
+      kernel.bossPolish.rainPool.forEach(drop => {
+        if (drop.active) kernel.bossPolish.rainMark(drop, t);
+      });
+      tele.safe.forEach((sf, i) => {
+        sf.s.material.opacity = 0.3 + Math.sin(t * 10) * 0.14;
+        anvils[i].gem.material.emissiveIntensity = 2.8 + Math.sin(t * 10) * 1.2;
+      });
     }
     if (B.t <= 0) strikeMove();
   } else if (B.state === "recover") {
@@ -1007,6 +1126,7 @@ function updateBossAI(t, dt) {
     rig.g.position.y = A.y - (2.4 - Math.max(0, B.t)) * 0.55;
     if (B.t <= 0) {
       B.state = "dead"; rig.g.visible = false;
+      gateTarget = 1; /* 君主倒下才開放出口 */
       kernel.burst(B.x, A.y + 3.6, B.z, 220, 0xbfe6fa, 12, 7);
       kernel.sfx("shatter");
       ui.bar.style.display = "none";
@@ -1040,7 +1160,9 @@ function poseBoss(t, dt) {
   if (st === "dormant" || st === "intro") {
     hipsY = 2.5; torsoX = 0.22; headX = 0.42;
     armRx = 0.25; armLx = 0.25; foreRx = -0.15; foreLx = -0.15;
-    if (st === "intro" && B.t < 1.6) { torsoX = -0.12; headX = -0.3; armRx = -2.5; armLx = -2.5; }
+    if (st === "intro" && introT > 0 && B.t < introT * 0.38) {
+      torsoX = -0.12; headX = -0.3; armRx = -2.5; armLx = -2.5; armRz = -0.6; armLz = 0.6;
+    }
   } else if (st === "windup") {
     const w = 1 - Math.max(0, B.t) / C.moves[B.move].windup;
     if (B.move === "slam") {
@@ -1049,8 +1171,9 @@ function poseBoss(t, dt) {
     } else if (B.move === "spray") {
       armRx = armLx = kernel.lerp(-0.3, -1.85, kernel.smooth(w));
       armRz = -0.75; armLz = 0.75; torsoX = 0.3 * w; headX = -0.15;
-    } else if (B.move === "summon") {
+    } else if (B.move === "summon" || B.move === "moltenRain") {
       armRx = armLx = kernel.lerp(-0.3, -2.6, kernel.smooth(w));
+      armRz = -0.55; armLz = 0.55;
       torsoX = -0.16 * w; headX = -0.4 * w; hipsY += w * 0.18;
     }
   } else if (st === "recover") {
@@ -1059,7 +1182,7 @@ function poseBoss(t, dt) {
       armRx = kernel.lerp(-2.85, 0.75, w * w); foreRx = -0.25; torsoX = kernel.lerp(-0.2, 0.5, w);
       hipsY -= w * 0.3;
     } else if (B.move === "spray") { armRx = armLx = kernel.lerp(-1.85, -0.2, w); torsoX = 0.34; }
-    else if (B.move === "summon") { armRx = armLx = kernel.lerp(-2.6, 0.5, w * w); torsoX = 0.42; }
+    else if (B.move === "summon" || B.move === "moltenRain") { armRx = armLx = kernel.lerp(-2.6, 0.5, w * w); torsoX = 0.42; }
   } else if (st === "ventWarn") {
     hipsY = 2.25; torsoX = 0.48; headX = 0.5; armRx = armLx = 0.55; foreRx = foreLx = -0.2;
   } else if (st === "exposed") {
@@ -1145,7 +1268,7 @@ function updateMinions(t, dt) {
       }
     }
     const dc = dist2(m.x, m.z, A.x, A.z);
-    if (dc > 21) { m.x = A.x + (m.x - A.x) / dc * 21; m.z = A.z + (m.z - A.z) / dc * 21; }
+    if (dc > 23) { m.x = A.x + (m.x - A.x) / dc * 23; m.z = A.z + (m.z - A.z) / dc * 23; }
     if (d < 1.55 && p.pos.y < A.y + 2) {
       p.pos.x += dx / (d || 1) * (1.55 - d); p.pos.z += dz / (d || 1) * (1.55 - d);
     }
@@ -1172,6 +1295,7 @@ function updateGadgets(t, dt) {
   const p = kernel.player;
   bellows.forEach(b => {
     b.cd = Math.max(0, b.cd - dt);
+    kernel.bossPolish.setStatus(b.status, b.cd <= 0, t, 1 - b.cd / C.gadgets.bellows.cd);
     if (b.pumpT > 0) {
       b.pumpT -= dt;
       const s = 1 - Math.sin(Math.min(1, (1.3 - b.pumpT) / 1.3) * Math.PI) * 0.42;
@@ -1202,6 +1326,8 @@ function updateGadgets(t, dt) {
       L.y = Math.min(11.5, L.y + dt * 1.7);
       if (L.y >= 11.5) { L.state = "hung"; kernel.toast("吊鉤重物重新吊起", "絞盤鎖鏈已修復。", 2); }
     }
+    kernel.bossPolish.setStatus(L.status, L.state === "hung", t,
+      L.state === "down" ? 1 - L.timer / C.gadgets.load.rehoist : L.y / 11.5);
     L.load.position.y = L.y;
     L.load.rotation.z = L.state === "hung" ? Math.sin(t * 0.9 + i * 2.4) * 0.045 : 0;
     const topY = 18.6, botY = L.y + 2.5;
@@ -1210,6 +1336,7 @@ function updateGadgets(t, dt) {
   });
   valves.forEach(v => {
     v.cd = Math.max(0, v.cd - dt);
+    kernel.bossPolish.setStatus(v.status, v.cd <= 0, t, 1 - v.cd / C.gadgets.valve.cd);
     if (v.onT > 0) {
       v.onT -= dt;
       v.jet.material.opacity = 0.26 + Math.sin(t * 31) * 0.1;
@@ -1234,6 +1361,42 @@ function updateGadgets(t, dt) {
         pile.alive = true; pile.g.visible = true; pile.col.off = false;
         kernel.burst(pile.x, A.y + 1, pile.z, 24, 0xd6e2ec, 3, 2.6);
       }
+    }
+  });
+  /* 熔渣柱重生 / 增益點冷卻 */
+  kernel.bossPolish.slag.forEach(slag => {
+    if (slag.alive) return;
+    slag.timer -= dt;
+    if (slag.timer <= 0) {
+      slag.alive = true; slag.g.visible = true; if (slag.col) slag.col.off = false;
+      kernel.burst(slag.x, A.y + 1.4, slag.z, 26, 0xff8a30, 3.4, 3);
+    }
+  });
+  if (kernel.bossPolish.buff) kernel.bossPolish.buff.cd =
+    Math.max(0, kernel.bossPolish.buff.cd - dt);
+  P.buffT = Math.max(0, P.buffT - dt);
+  /* 全場熔雨落下（池化） */
+  if (rainSafeT > 0) {
+    rainSafeT -= dt;
+    if (rainSafeT <= 0) tele.safe.forEach(sf => { sf.s.visible = sf.r.visible = false; });
+  }
+  kernel.bossPolish.rainPool.forEach(drop => {
+    if (!drop.active || !drop.falling) return;
+    drop.t += dt;
+    const k = Math.min(1, drop.t / C.moves.moltenRain.fall);
+    drop.m.position.set(drop.x, A.y + 24 - 23.6 * k * k, drop.z);
+    drop.m.scale.set(1, 1 + k * 1.6, 1);
+    kernel.bossPolish.rainMark(drop, t);
+    if (Math.random() < dt * 18)
+      kernel.burst(drop.x, drop.m.position.y + 0.6, drop.z, 2, 0xffa63e, 1.2, 1.5);
+    if (k >= 1) {
+      kernel.burst(drop.x, A.y + 0.6, drop.z, 34, 0xff7a26, 5.5, 4);
+      spawnWave(drop.x, drop.z, C.moves.moltenRain.blobR + 0.8, 0);
+      const safe = anvils.some(an => inCircle(p.pos.x, p.pos.z, an.x, an.z, C.moves.vent.safeR));
+      if (!safe && inCircle(p.pos.x, p.pos.z, drop.x, drop.z, C.moves.moltenRain.blobR) &&
+          p.pos.y < A.y + 1.6)
+        hurtPlayerFromBoss(C.moves.moltenRain.dmg, B.x, B.z, "全場熔雨");
+      kernel.bossPolish.rainHide(drop);
     }
   });
   /* 熔岩壕燙傷（橋面安全） */
@@ -1289,7 +1452,8 @@ function updateGadgets(t, dt) {
 /* ================= 玩家防禦：閃避 / 格擋 ================= */
 function tryDodge() {
   const p = kernel.player;
-  if (!kernel.started || p.hp <= 0 || kernel.dlgNPC || kernel.panelOpen) return;
+  if (!kernel.started || p.hp <= 0 || kernel.dlgNPC || kernel.panelOpen ||
+      kernel.bossPolish.isCinematic()) return;
   if (P.dodgeCd > 0 || p.atkT > 0) return;
   if (p.stamina < C.player.dodgeStamina) { kernel.sfx("alert"); return; }
   p.stamina -= C.player.dodgeStamina;
@@ -1306,7 +1470,8 @@ function tryDodge() {
 }
 function setBlock(on) {
   const p = kernel.player;
-  if (on && (!kernel.started || p.hp <= 0 || P.dodgeT > 0)) return;
+  if (on && (!kernel.started || p.hp <= 0 || P.dodgeT > 0 ||
+      kernel.bossPolish.isCinematic())) return;
   if (on && !P.blocking) { P.blocking = true; P.blockT = 0; }
   if (!on) P.blocking = false;
   P.blockHeld = on;
@@ -1384,14 +1549,23 @@ function updateBoss(t, dt) {
   if (p.hp <= 0 && inArena() && !deathHandled) {
     deathHandled = true;
     const wasActive = B.active || B.state === "intro";
+    const barsRemaining = barsLeft(B.hp);
     resetBoss(); gateTarget = 1;
-    if (wasActive) setTimeout(() => kernel.toast("出征登記未銷名",
-      "妮雅把你的名字圈了起來——下次帶齊回復結晶再來。", 4), 3200);
+    if (wasActive) {
+      kernel.bossPolish.showDeath(barsRemaining); // 死亡專屬結算畫面
+      kernel.bossFightActive = true;              // BGM 延遲切走
+      const token = ++bgmToken;
+      setTimeout(() => { if (token === bgmToken && !B.active)
+        kernel.bossFightActive = false; }, C.presentation.bgmDelayDeath * 1000);
+      setTimeout(() => kernel.toast("出征登記未銷名",
+        "妮雅把你的名字圈了起來——下次帶齊回復結晶再來。", 4), 3600);
+    }
   }
 
   updateDefense(dt);
   updateBossAI(t, dt);
   poseBoss(t, dt);
+  kernel.bossPolish.update(t, dt); // 運鏡/flinch/碎片/氣場（pose 後疊加）
   updateMinions(t, dt);
   updateGadgets(t, dt);
   if (B.active && (frameCount++ % 6 === 0)) refreshBossBar();
@@ -1418,9 +1592,12 @@ function bossFindInteract(orig) {
     const p = kernel.player;
     if (inArena() && Math.abs(p.pos.y - A.y) < 1.8) { /* 互動點 |Δy|<1.8 */
       const gateX = A.x - A.wallR + 3.2;
-      if (dist2(p.pos.x, p.pos.z, gateX, A.z) < 4.4)
-        return { label: B.state === "dead" ? "回塔門向妮雅銷名" : "撤離競技場（重置君主）",
-          fn: () => leaveBoss(B.state === "dead" ? "victory" : "retreat"), dist: 1 };
+      /* 出口互動只在君主倒下（dead）且演出結束後出現；未倒下不給撤退，
+         避免鏡頭結束後按 E 誤觸撤退（leaveBoss 另有同條件守衛）。 */
+      if (B.state === "dead" && !kernel.bossPolish.isCinematic() &&
+          dist2(p.pos.x, p.pos.z, gateX, A.z) < 4.4)
+        return { label: "回塔門向妮雅銷名",
+          fn: () => leaveBoss("victory"), dist: 1 };
       for (const b of bellows)
         if (dist2(p.pos.x, p.pos.z, b.x, b.z) < 5.2)
           return { label: b.cd > 0 ? `巨型風箱（冷卻 ${Math.ceil(b.cd)}s）` : "拉動風箱 · 冷卻爐心",
@@ -1429,6 +1606,11 @@ function bossFindInteract(orig) {
         if (dist2(p.pos.x, p.pos.z, v.x, v.z) < 4.6)
           return { label: v.cd > 0 ? `熔爐閥門（冷卻 ${Math.ceil(v.cd)}s）` : "開啟熔爐閥門 · 噴火柱",
             fn: () => useValve(v), dist: 1 };
+      const buff = kernel.bossPolish.buff;
+      if (buff && dist2(p.pos.x, p.pos.z, buff.x, buff.z) < 4.2)
+        return { label: buff.cd > 0 ? `鍛爐餘燼（回燃 ${Math.ceil(buff.cd)}s）`
+            : "汲取鍛爐餘燼 · 劍技傷害 +25%",
+          fn: useBuff, dist: 1 };
       return orig();
     }
     if (dist2(p.pos.x, p.pos.z, C.entrance.x, C.entrance.z) < 4.6 && Math.abs(p.pos.y) < 1.8) {
@@ -1456,6 +1638,7 @@ export async function init(context) {
   buildArena();
   makeTele();
   rig = kernel.makeIronLord();
+  kernel.bossPolish.attachRig(rig);
   rig.g.position.set(B.x, A.y, B.z);
   rig.g.rotation.y = B.yaw;
   kernel.scene.add(rig.g);
@@ -1479,6 +1662,13 @@ export async function init(context) {
     const tg = e.target;
     if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.isContentEditable)) return;
     if (e.repeat) return;
+    if (kernel.bossPolish.isCinematic() &&
+        ["Space", "Enter", "KeyE", "Escape"].includes(e.code)) {
+      e.preventDefault();
+      if (B.state === "intro") B.t = Math.min(B.t, 0.3);
+      kernel.bossPolish.skipCinematic();
+      return;
+    }
     if (e.code === "KeyC" || e.code === "AltLeft" || e.code === "AltRight") {
       e.preventDefault(); kernel.initAudio(); if (!kernel.started) kernel.startGame();
       tryDodge();
@@ -1504,6 +1694,16 @@ export async function init(context) {
         activeId = null; el.classList.remove("held"); if (up) up();
       }));
   };
+  window.addEventListener("pointerdown", () => {
+    if (!kernel.bossPolish.isCinematic()) return;
+    if (B.state === "intro") B.t = Math.min(B.t, 0.3);
+    kernel.bossPolish.skipCinematic();
+  });
+  /* 驗收掛鉤（截圖/測試） */
+  kernel.bossPolish.forceMoltenRain = () => {
+    if (B.active && B.state === "chase") { B.phase = 3; startMove("moltenRain"); }
+  };
+  kernel.bossPolish.debugKill = () => { if (B.active) hurtBoss(B.hp + 1, true, B.x, B.z); };
   bindHold("btnDodge", tryDodge);
   bindHold("btnBlock", () => setBlock(true), () => setBlock(false));
 
@@ -1514,6 +1714,9 @@ export async function init(context) {
       kernel.startGame();
       B.registered = true;
       enterBoss();
+      if (mode !== "enter") setTimeout(() => {
+        if (B.state === "intro") { B.t = Math.min(B.t, 0.05); kernel.bossPolish.skipCinematic(); }
+      }, 1800);
       setTimeout(() => {
         const p = kernel.player;
         if (mode === "closeup") {

@@ -51,6 +51,9 @@ export function chooseMove(st, cfg) {
   const cd = st.cds;
   if (st.phase >= 3 && cd.combo <= 0 && st.dist < 17 && st.rand < .55) return "combo";
   if (st.phase >= 2 && cd.summon <= 0 && st.minions < cfg.moves.summon.maxMinions && st.dist > 7) return "summon";
+  /* P2 門閂投擲：兌現台詞「門閂本身就是武器」，中遠距解鎖 */
+  if (st.phase >= 2 && cfg.moves.throw && cd.throw <= 0 &&
+      st.dist >= cfg.moves.throw.minRange && st.dist < cfg.moves.throw.range) return "throw";
   if (cd.sweep <= 0 && st.dist < cfg.moves.sweep.range) return "sweep";
   if (cd.slam <= 0 && st.dist >= 4.5 && st.dist < 18) return "slam";
   if (cd.sweep <= 0 && st.dist < 11) return "sweep";
@@ -60,12 +63,13 @@ export function chooseMove(st, cfg) {
 export function telegraphsOk(cfg) {
   return Object.values(cfg.moves).every(m => m.telegraph >= .7);
 }
-/** 石柱倒下是否砸中 Boss（柱倒向場心，落點帶狀判定） */
-export function pillarHitsBoss(boss, pillar) {
+/** 石柱倒下是否砸中 Boss（落點帶狀判定；fallAngle 省略=倒向場心，
+    給定時依玩家站位推倒方向判定，角度為 atan2(dz,dx) 慣例） */
+export function pillarHitsBoss(boss, pillar, fallAngle) {
   const dx = boss.x - pillar.x, dz = boss.z - pillar.z;
   const d = Math.hypot(dx, dz);
   if (d > 9.5 || d < 1.2) return false;
-  const fallA = Math.atan2(-pillar.z, -pillar.x);          // 倒向場心方向
+  const fallA = fallAngle != null ? fallAngle : Math.atan2(-pillar.z, -pillar.x);
   let diff = Math.abs(Math.atan2(dz, dx) - fallA) % (Math.PI * 2);
   if (diff > Math.PI) diff = Math.PI * 2 - diff;
   return diff < .42;
@@ -91,7 +95,8 @@ const S = {
   state: "dormant", stateT: 0, move: null, comboLeft: 0,
   hp: 0, phase: 1, weakT: 0, staggerMeter: 0,
   pos: null, yaw: Math.PI, walkPhase: 0, moving: 0,
-  cds: { sweep: 0, slam: 0, summon: 0, combo: 0 },
+  cds: { sweep: 0, slam: 0, summon: 0, combo: 0, throw: 0 },
+  introSeen: 0, throwProj: null, throwAim: null,
   impact: null, struck: false,
   guardHeld: false, guardAt: -9, counterT: 0,
   dodgeT: 0, dodgeCd: 0, dodgeDir: { x: 0, z: 1 },
@@ -103,7 +108,7 @@ const S = {
 let B = null;           // 巨像建模 refs
 let A = null;           // 競技場 refs
 let el = {};            // DOM
-let sectorDecal, circleDecal, bossCollider;
+let sectorDecal, circleDecal, bossCollider, throwLine, throwBolt;
 const POSE_KEYS = ["shRx","shRz","elRx","shLx","shLz","elLx","chestRx","chestRy","hipsY","headRx","door"];
 POSE_KEYS.forEach(k => { S.pose[k] = 0; S.poseT[k] = 0; });
 S.pose.hipsY = S.poseT.hipsY = 3.1;
@@ -195,7 +200,11 @@ function resetFight() {
   const cfg = C();
   S.hp = cfg.maxHp; S.phase = 1; S.state = "dormant"; S.stateT = 0; S.move = null;
   S.weakT = 0; S.staggerMeter = 0; S.fighting = false; S.resultShown = false;
-  S.cds = { sweep: 1.2, slam: 2.5, summon: 6, combo: 5 };
+  S.cds = { sweep: 1.2, slam: 2.5, summon: 6, combo: 5, throw: 4 };
+  S.throwProj = null; S.throwAim = null;
+  if (throwBolt) throwBolt.visible = false;
+  if (throwLine) throwLine.visible = false;
+  if (B.armR && B.armR.sword) B.armR.sword.visible = true;
   S.fightT = 0; S.hitsTaken = 0; S.parries = 0; S.counterT = 0;
   S.pos = arenaPos(0, 0, -16); S.yaw = 0;                    // 北側面南（面向入口）
   B.root.visible = true; B.root.rotation.set(0, 0, 0);
@@ -204,10 +213,14 @@ function resetFight() {
   B.eyes.forEach(e => e.material.color.setHex(0xffc46b));
   B.coreLight.intensity = 0;
   A.crackMat.opacity = 0;
+  if (B.crackMat) B.crackMat.opacity = 0;
+  if (B.auraMat) { B.auraMat.opacity = 0; }
+  if (B.auraRingMat) B.auraRingMat.opacity = 0;
   A.flames.forEach(f => f.material.color.setHex(0xffa63e));
-  A.braziers.forEach(b => { b.lit = false; b.flame.visible = false; b.light.intensity = 0;
+  A.braziers.forEach(b => { b.lit = false; b.timer = 0; b.flame.visible = false; b.light.intensity = 0;
     b.flame.material.color.setHex(0xffa63e); });
-  A.pillars.forEach(p => { p.state = "standing"; p.t = 0; p.pivot.rotation.x = 0; });
+  A.pillars.forEach(p => { p.state = "standing"; p.t = 0; p.pivot.rotation.x = 0;
+    p.base.rotation.y = -p.angle - Math.PI / 2; p.fallAngle = null; });
   A.chandeliers.forEach(c => { c.state = "hanging"; c.t = 0; c.cd = 0; c.hang.position.y = 19.5; });
   A.crates.forEach(c => { c.used = false; c.lid.rotation.x = 0; c.potion.visible = false; });
   S.minions.forEach(mn => { kernel.scene.remove(mn.build.root); mn.collider.enabled = false; });
@@ -232,21 +245,43 @@ function enterBossArena() {
     P.invuln = Math.max(P.invuln, 1.2); P.atk = -1;
     S.gateT = 0;                                             // 封門演出
     fade(false);
-    setTimeout(() => {
-      showTitle("AINCRAD · FLOOR 56 · BOSS", C().bossName, C().bossNameEn + " — DEMO 原創守層 Boss", "", 3.4);
-      kernel.SFX.roar(); kernel.P.shake = Math.max(kernel.P.shake, .4);
-      setTimeout(() => {
-        S.fighting = true; S.state = "chase"; S.stateT = 0;
-        kernel.bossCombat = true;                            // 適應式 BGM 戰鬥層
-        B.coreLight.intensity = 55;
-        hint("SWITCH！核心暴露時集火 — Q 格擋彈反 · C 閃避", "switch", 4);
-        kernel.subtitle("", "門縫裡透出暖黃光，像帕尼村的夜燈。牠把門閂橫在身前——此路不通。", 4.4);
-        updateBar();
-      }, 2400);
-    }, 900);
+    startIntro();
   });
 }
+/** 進場演出：運鏡由遠推近＋介紹視窗；演出中 Boss 不攻擊、玩家不受傷。
+    首打完整版約 5.2s，重打（曾看過/有紀錄）縮短版約 2.4s，可跳過。 */
+function startIntro() {
+  const rec = loadRecord();
+  const short = S.introSeen > 0 || !!(rec && (rec.clears > 0 || rec.deaths > 0));
+  S.introSeen++;
+  S.state = "intro"; S.stateT = 0; S.fighting = false;
+  kernel.P.invuln = Math.max(kernel.P.invuln, 8);
+  if (kernel.bossCineIntro) {
+    kernel.bossCineIntro({
+      short, bossLocal: { x: 0, z: -16 },
+      onEvent: name => {
+        if (name === "roar") {
+          kernel.SFX.roar(); kernel.P.shake = Math.max(kernel.P.shake, .45);
+          B.coreLight.intensity = 55;
+          kernel.burst(S.pos.clone().add(new kernel.V3(0, 6.4, 1.2)), 36,
+            { cols: [0xffa63e, 0xffd98a, 0xffffff], s0: 2, s1: 8, g: -1, life: .9 });
+        }
+      },
+      onDone: () => { if (S.active) startFight(); },
+    });
+  } else startFight();                                        // 演出模組缺席時直接開戰（保底）
+}
+function startFight() {
+  S.fighting = true; S.state = "chase"; S.stateT = 0;
+  kernel.bossCombat = true;                                  // 適應式 BGM 戰鬥層
+  B.coreLight.intensity = 55;
+  kernel.P.invuln = Math.max(kernel.P.invuln, .8);
+  hint("SWITCH！核心暴露時集火 — Q 格擋彈反 · C 閃避", "switch", 4);
+  kernel.subtitle("", "門縫裡透出暖黃光，像帕尼村的夜燈。牠把門閂橫在身前——此路不通。", 4.4);
+  updateBar();
+}
 function exitBossArena(toVillage, story) {
+  if (kernel.bossCinematicActive && kernel.bossCineSkip) kernel.bossCineSkip();
   fade(true, () => {
     S.active = false; S.fighting = false;
     kernel.bossInArena = false; kernel.bossCombat = false;
@@ -332,6 +367,7 @@ function playerDeath() {
 /* ══════════ Boss 受傷/硬直/階段/勝利 ══════════ */
 function staggerBoss(dur, why) {
   if (S.state === "dying" || S.state === "dead") return;
+  if (throwLine) throwLine.visible = false;
   S.state = "stagger"; S.stateT = 0; S.staggerDur = dur;
   S.weakT = Math.max(S.weakT, dur);
   S.staggerMeter = 0;
@@ -353,7 +389,7 @@ function damageBoss(amount, hitPos, opts) {
   updateBar();
   const crit = !!opts.weak || !!opts.counter;
   kernel.damageNum((hitPos || S.pos.clone().add(new kernel.V3(0, 4.6, 0))),
-    String(Math.round(amount * 3.2)), crit);
+    String(Math.round(amount)), crit);                       // 傷害數字=實際扣血
   kernel.burst(hitPos || S.pos.clone().add(new kernel.V3(0, 4.6, .8)), crit ? 46 : 24,
     { cols: crit ? [0xffd75e, 0xffffff, 0xffa63e] : [0xffd9a0, 0x9fb4c4, 0xfff3d8],
       s0: 2.5, s1: crit ? 10 : 7, g: 8, life: .8 });
@@ -371,12 +407,18 @@ function phaseChange(np) {
   if (np === 2) {
     B.core.material.emissive.setHex(0xff6a2e);
     A.crackMat.opacity = .45;
-    hint("第二階段 · 拔閂", "", 3);
-    kernel.subtitle("", "巨像拔起橫貫軀幹的門閂——情報裡沒寫，門閂本身就是武器！", 4.4);
+    if (B.crackMat) B.crackMat.opacity = .55;                // 軀體裂紋熔光（分段亮起）
+    if (B.auraMat) B.auraMat.color.setHex(0xff7a34);
+    if (B.auraRingMat) B.auraRingMat.color.setHex(0xff7a34);
+    hint("第二階段 · 拔閂 — 小心門閂投擲！", "", 3);
+    kernel.subtitle("", "巨像拔起橫貫軀幹的門閂——情報裡沒寫，門閂本身就是武器！看見預警線就橫移閃避。", 4.4);
   } else {
     B.core.material.emissive.setHex(0xff2e3c);
     B.eyes.forEach(e => e.material.color.setHex(0xff4a4a));
     A.crackMat.opacity = .9;
+    if (B.crackMat) B.crackMat.opacity = .95;
+    if (B.auraMat) B.auraMat.color.setHex(0xff3b4a);
+    if (B.auraRingMat) B.auraRingMat.color.setHex(0xff3b4a);
     A.flames.forEach(f => f.material.color.setHex(0x6fcbe8));   // 狂暴：火盆轉冷藍
     hint("第三階段 · 開門狂暴", "", 3);
     kernel.subtitle("", "胸口雙門完全開啟，暖光轉為冷白。聖龍聯合的旗幟在冷風裡獵獵作響——Switch！", 4.6);
@@ -386,11 +428,39 @@ function phaseChange(np) {
 function bossDying() {
   S.state = "dying"; S.dyingT = 0; S.fighting = false; kernel.bossCombat = false;
   sectorDecal.visible = circleDecal.visible = false;
+  if (throwLine) throwLine.visible = false;
+  if (throwBolt) throwBolt.visible = false;
+  S.throwProj = null;
+  if (B.armR && B.armR.sword) B.armR.sword.visible = true;
   el.bar.className = "";
   kernel.SFX.shatter(); kernel.SFX.roar();
   kernel.P.shake = .9; kernel.hitstop = .12;
+  kernel.P.invuln = Math.max(kernel.P.invuln, 4);
+  /* 擊殺演出：塵土＋光粒子爆發，慢動作鏡頭拉近（結算/掉落在 bossVictory） */
+  kernel.burst(S.pos.clone().add(new kernel.V3(0, 4.8, 0)), 90,
+    { cols: [0xffd98a, 0xffa63e, 0xffffff, 0x7df2ff], s0: 3, s1: 14, g: 4, life: 1.4 });
+  kernel.burst(S.pos.clone().add(new kernel.V3(0, .6, 0)), 70,
+    { cols: [0xc8b894, 0x97876c, 0xe8dcc0], s0: 3, s1: 13, g: 8, life: 1.2 });
+  kernel.spawnShards(S.pos.clone().add(new kernel.V3(0, 4.5, 0)), 60,
+    [0x7df2ff, 0xbdf4ff, 0xffa63e, 0xffffff], 1.4);
   S.minions.forEach(mn => killMinion(mn, true));
   S.minions = [];
+  if (kernel.bossCineKill) {
+    const bl = toLocal(S.pos);
+    kernel.bossCineKill({
+      bossLocal: { x: bl.x, z: bl.z },
+      onEvent: name => {
+        if (name === "burst2") {
+          kernel.SFX.shatter();
+          kernel.burst(S.pos.clone().add(new kernel.V3(0, 3.4, 0)), 70,
+            { cols: [0xffe9c4, 0x7df2ff, 0xffffff], s0: 2.5, s1: 12, g: 3, life: 1.3 });
+          kernel.spawnShards(S.pos.clone().add(new kernel.V3(0, 3, 0)), 44,
+            [0x7df2ff, 0xbdf4ff, 0xffffff], 1.2);
+        }
+      },
+      onDone: () => { if (S.active && S.state === "dying" && !S.resultShown) bossVictory(); },
+    });
+  }
 }
 function bossVictory() {
   S.state = "dead"; S.resultShown = true;
@@ -420,9 +490,9 @@ function bossVictory() {
   el.result.querySelector("#bossAgain").addEventListener("click", () => {
     el.result.className = ""; resetFight();
     kernel.P.pos.copy(arenaPos(0, 0, C().arena.radius - 4.5));
+    kernel.P.yaw = Math.PI; kernel.P.camTheta = 0;
     kernel.P.hp = kernel.P.maxHp; S.gateT = 0;
-    setTimeout(() => { S.fighting = true; S.state = "chase"; kernel.bossCombat = true;
-      B.coreLight.intensity = 55; updateBar(); }, 1600);
+    startIntro();                                            // 重打縮短版演出
   });
 }
 
@@ -441,7 +511,7 @@ function bossTryPlayerHit(heavy) {
       kernel.burst(mn.pos.clone().add(new kernel.V3(0, 1.4, 0)), 26,
         { cols: [0xffd9a0, 0x8d867c, 0xffffff], s0: 2.5, s1: 8, g: 8, life: .7 });
       kernel.damageNum(mn.pos.clone().add(new kernel.V3(0, 2.4, 0)),
-        String(Math.round((heavy ? 210 : 140) * 3.2)), heavy);
+        String(heavy ? 210 : 140), heavy);                   // 傷害數字=實際扣血
       if (mn.hp <= 0) killMinion(mn);
       return true;
     }
@@ -483,7 +553,8 @@ function startMove(name) {
   if (name === "slam" || name === "combo") {
     S.impact = kernel.P.pos.clone(); S.impact.y = cfg.arena.floorY;
     circleDecal.position.set(S.impact.x, cfg.arena.floorY + .07, S.impact.z);
-    const r = mv.radius; circleDecal.scale.set(r, r, 1); circleDecal.visible = true;
+    const r = mv.radius; circleDecal.scale.set(r, 1, r);  // group 平放：XZ 同步縮放
+    circleDecal.visible = true;
     if (name === "combo" && S.comboLeft <= 0) S.comboLeft = mv.hits;
   }
   if (name === "sweep") {
@@ -493,6 +564,12 @@ function startMove(name) {
     kernel.SFX.creak();
   }
   if (name === "summon") hint("巨像在召喚石像守衛！", "", 2);
+  if (name === "throw") {
+    S.throwAim = kernel.P.pos.clone(); S.throwAim.y = cfg.arena.floorY;
+    throwLine.visible = true;
+    kernel.SFX.creak();
+    hint("門閂投擲 — 離開預警線！", "", 1.6);
+  }
 }
 function strikeMove() {
   const cfg = C(), P = kernel.P, mv = cfg.moves[S.move];
@@ -522,9 +599,31 @@ function strikeMove() {
     A.pillars.forEach(p => {
       if (p.state === "standing") {
         const wp = arenaPos(p.x, 0, p.z);
-        if (dist2D(wp, S.impact) < 7.5) topplePillar(p, true);
+        if (dist2D(wp, S.impact) < 7.5)
+          topplePillar(p, true, toLocal(S.impact));
       }
     });
+  } else if (S.move === "throw") {
+    throwLine.visible = false;
+    kernel.SFX.swoosh(true);
+    /* 投擲沿預警線走：起點落在 Boss→鎖定點的線上（不用 yaw，鎖定後
+       Boss 仍轉向玩家，yaw 與預警線會分歧，命中就會超出預警帶） */
+    const aim = (S.throwAim || P.pos).clone(); aim.y = cfg.arena.floorY;
+    const lineDx = aim.x - S.pos.x, lineDz = aim.z - S.pos.z;
+    const lineLen = Math.max(1, Math.hypot(lineDx, lineDz));
+    const lineDir = { x: lineDx / lineLen, z: lineDz / lineLen };
+    const off = Math.min(1.6, lineLen / 2);
+    const from = new kernel.V3(S.pos.x + lineDir.x * off, cfg.arena.floorY + 6.2,
+                               S.pos.z + lineDir.z * off);
+    const to = aim.clone(); to.y = cfg.arena.floorY + 1.05;
+    const dir = to.clone().sub(from); const len = Math.max(1, dir.length()); dir.normalize();
+    S.throwProj = { pos: from, dir, dist: len, traveled: 0, phase: "out", t: 0, hitDone: false,
+                    target: to, lineFrom: { x: S.pos.x, z: S.pos.z },
+                    lineDir, lineLen };
+    if (B.armR && B.armR.sword) B.armR.sword.visible = false;   // 門閂離手
+    throwBolt.visible = true;
+    throwBolt.position.copy(from);
+    kernel.burst(from, 18, { cols: [0xffd98a, 0xffffff], s0: 1.5, s1: 6, g: 2, life: .6 });
   } else if (S.move === "summon") {
     const n = Math.min(2, cfg.moves.summon.maxMinions - S.minions.length);
     for (let i = 0; i < n; i++) spawnMinion(i);
@@ -556,20 +655,30 @@ function spawnMinion(i) {
 }
 
 /* ══════════ 可控機關 ══════════ */
-function topplePillar(p, bySlam) {
+function topplePillar(p, bySlam, fromLocal) {
   if (p.state !== "standing") return;
   p.state = "falling"; p.t = 0;
+  /* 倒向依站位：玩家推→背離玩家倒；砸地衝擊→背離落點倒（無來源→場心） */
+  let dx = -p.x, dz = -p.z;
+  if (fromLocal) { dx = p.x - fromLocal.x; dz = p.z - fromLocal.z; }
+  const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+  p.fallAngle = Math.atan2(dz, dx);
+  p.fallDir = { x: dx, z: dz };
+  /* base 局部 +z 為倒下方向（pivot.rotation.x 正轉）：對齊 fallDir */
+  p.base.rotation.y = Math.atan2(dx, dz);
   kernel.SFX.creak();
-  if (!bySlam) hint("石柱倒下了！", "", 1.8);
+  if (!bySlam) hint("石柱朝你推的方向倒下了！", "", 1.8);
 }
 function igniteBrazier(b) {
   if (b.lit) return;
-  b.lit = true; b.flame.visible = true;
+  b.lit = true; b.timer = C().props.brazierDur || 25; b.flame.visible = true;
   b.flame.material.color.setHex(S.phase >= 3 ? 0x6fcbe8 : 0xffa63e);
+  b.flame.material.opacity = .85;
   b.light.intensity = 90;
   kernel.SFX.pickup();
   const lit = A.braziers.filter(x => x.lit).length;
-  hint("火盆點燃 " + lit + "/" + A.braziers.length + " — 對巨像傷害提升", "", 2.4);
+  hint("火盆點燃 " + lit + "/" + A.braziers.length + " — 傷害提升（" +
+    Math.round(C().props.brazierDur || 25) + " 秒）", "", 2.4);
   kernel.burst(arenaPos(b.x, 3.2, b.z), 30,
     { cols: [0xffa63e, 0xffd75e, 0xffffff], s0: 1.5, s1: 6, g: -3, life: .9 });
 }
@@ -577,7 +686,7 @@ function dropChandelier(c) {
   if (c.state !== "hanging") return;
   c.state = "falling"; c.t = 0;
   kernel.SFX.clang(true);
-  hint("吊燈斬落！", "", 1.6);
+  hint("吊燈斬落！（本場不再升起，省著用）", "", 2);
 }
 function openCrate(c) {
   if (c.used) return;
@@ -589,6 +698,76 @@ function openCrate(c) {
   kernel.burst(arenaPos(c.x, 1.6, c.z), 30,
     { cols: [0x37d67a, 0xb8f7c9, 0xffffff], s0: 1.5, s1: 6, g: -2.5, life: 1 });
 }
+/** 預警線對齊：由 Boss 腳下連到鎖定點＋落點圈 */
+function updateThrowLine() {
+  if (!throwLine || !S.throwAim) return;
+  const cfg = C();
+  const dx = S.throwAim.x - S.pos.x, dz = S.throwAim.z - S.pos.z;
+  const len = Math.max(1, Math.hypot(dx, dz));
+  throwLine.position.set(S.pos.x, cfg.arena.floorY + .09, S.pos.z);
+  throwLine.rotation.y = Math.atan2(dx, dz);
+  const strip = throwLine.userData.strip, ring = throwLine.userData.ring;
+  strip.scale.set(1, len, 1); strip.position.z = len / 2;
+  ring.position.z = len;
+}
+/** 門閂投擲物：飛出（直線判定）→ 落地塵爆 → 飛回巨像手中（回收演出） */
+function updateThrow(dt) {
+  const pr = S.throwProj, cfg = C(), P = kernel.P;
+  if (!pr || !throwBolt) return;
+  pr.t += dt;
+  if (pr.phase === "out") {
+    /* 到落點就停：步長夾在剩餘距離內，不衝過落點（衝過時命中圈會超出落點圈） */
+    const step = Math.min(cfg.moves.throw.speed * dt, Math.max(0, pr.dist - pr.traveled));
+    pr.traveled += step;
+    pr.pos.addScaledVector(pr.dir, step);
+    throwBolt.position.copy(pr.pos);
+    throwBolt.rotation.x += dt * 14;                          // 翻滾飛行
+    throwBolt.rotation.y = Math.atan2(pr.dir.x, pr.dir.z);
+    if (kernel.rng() < dt * 30)
+      kernel.burst(pr.pos.clone(), 3, { cols: [0xffd98a, 0xc8b894], s0: .4, s1: 1.6, g: 1, life: .45 });
+    /* 命中不超出預警範圍：玩家須在預警帶（沿線投影 0~lineLen、垂直距離
+       ≤radius）或落點圈（距落點 ≤radius）內，預警外不扣血 */
+    const relX = P.pos.x - pr.lineFrom.x, relZ = P.pos.z - pr.lineFrom.z;
+    const along = relX * pr.lineDir.x + relZ * pr.lineDir.z;
+    const perp = Math.abs(relX * pr.lineDir.z - relZ * pr.lineDir.x);
+    const inTelegraph = (along >= 0 && along <= pr.lineLen && perp <= cfg.moves.throw.radius) ||
+      Math.hypot(P.pos.x - pr.target.x, P.pos.z - pr.target.z) <= cfg.moves.throw.radius;
+    if (!pr.hitDone && S.fighting && inTelegraph &&
+        Math.hypot(P.pos.x - pr.pos.x, P.pos.z - pr.pos.z) < cfg.moves.throw.radius &&
+        Math.abs((P.pos.y + 1.1) - pr.pos.y) < 1.9) {
+      pr.hitDone = true;
+      bossHitPlayer(cfg.moves.throw.dmg, pr.pos, 8);          // 傷害保守 14
+    }
+    if (pr.traveled >= pr.dist) {
+      pr.phase = "stuck"; pr.t = 0;
+      pr.pos.copy(pr.target); pr.pos.y = cfg.arena.floorY + .5;
+      throwBolt.position.copy(pr.pos);
+      throwBolt.rotation.set(.5, Math.atan2(pr.dir.x, pr.dir.z), 0);
+      kernel.P.shake = Math.max(kernel.P.shake, .35);
+      kernel.SFX.roar();
+      kernel.spawnShards(pr.pos.clone().add(new kernel.V3(0, .5, 0)), 30,
+        [0x8d867c, 0xc8b894, 0xffa63e], 1.0);
+      kernel.burst(pr.pos.clone().add(new kernel.V3(0, .4, 0)), 40,
+        { cols: [0xc8b894, 0x97876c, 0xffd9a0], s0: 2.5, s1: 10, g: 8, life: .9 });
+    }
+  } else if (pr.phase === "stuck") {
+    if (pr.t > .65) { pr.phase = "return"; pr.t = 0; pr.from = pr.pos.clone(); kernel.SFX.creak(); }
+  } else if (pr.phase === "return") {
+    const hand = S.pos.clone().add(new kernel.V3(Math.sin(S.yaw) * 2.0, 5.4, Math.cos(S.yaw) * 2.0));
+    const k = Math.min(1, pr.t / .75), e = k * k * (3 - 2 * k);
+    pr.pos.copy(pr.from).lerp(hand, e);
+    pr.pos.y += Math.sin(k * Math.PI) * 2.2;                  // 弧線飛回
+    throwBolt.position.copy(pr.pos);
+    throwBolt.rotation.x -= dt * 11;
+    if (k >= 1) {
+      S.throwProj = null;
+      throwBolt.visible = false;
+      if (B.armR && B.armR.sword) B.armR.sword.visible = true; // 門閂回手
+      kernel.SFX.clang(false);
+      kernel.burst(hand, 16, { cols: [0xffd98a, 0xffffff], s0: 1, s1: 5, g: 2, life: .5 });
+    }
+  }
+}
 function updateProps(dt, time) {
   const cfg = C(), P = kernel.P, lp = toLocal(P.pos), bl = toLocal(S.pos);
   A.pillars.forEach(p => {
@@ -598,11 +777,12 @@ function updateProps(dt, time) {
       p.pivot.rotation.x = k * k * Math.PI / 2 * .96;      // 加速倒下（倒向場心）
       if (k >= 1 && p.state === "falling") {
         p.state = "fallen";
-        const tip = arenaPos(p.x - Math.cos(p.angle) * 7.5, .6, p.z - Math.sin(p.angle) * 7.5);
+        const fd = p.fallDir || { x: -Math.cos(p.angle), z: -Math.sin(p.angle) };
+        const tip = arenaPos(p.x + fd.x * 7.5, .6, p.z + fd.z * 7.5);
         kernel.P.shake = Math.max(kernel.P.shake, .5); kernel.SFX.roar();
         kernel.spawnShards(tip, 46, [0x8d867c, 0xc8b894, 0xffa63e], 1.2);
         kernel.burst(tip, 44, { cols: [0xc8b894, 0x97876c], s0: 3, s1: 11, g: 9, life: 1 });
-        if (S.fighting && pillarHitsBoss(bl, p)) {
+        if (S.fighting && pillarHitsBoss(bl, p, p.fallAngle)) {
           damageBoss(cfg.props.pillarDmg, S.pos.clone().add(new kernel.V3(0, 5, 0)), { weak: true });
           if (S.state !== "dying") staggerBoss(cfg.props.pillarStagger, "石柱砸中巨像，門縫大開！");
         } else if (S.fighting && dist2D(P.pos, tip) < 3.4 && P.pos.y - cfg.arena.floorY < 2.4)
@@ -627,8 +807,8 @@ function updateProps(dt, time) {
         } else if (S.fighting && Math.hypot(lp.x - c.x, lp.z - c.z) < 3.6)
           bossHitPlayer(12, wp, 8);
       }
-    } else if (c.state === "fallen" && c.cd <= 0) {
-      c.state = "rising";
+    } else if (c.state === "fallen" && c.cd <= 0 && !cfg.props.chandelierOnce) {
+      c.state = "rising";                                      // 一次性：本場不再升回
     } else if (c.state === "rising") {
       c.hang.position.y = Math.min(19.5, c.hang.position.y + dt * 3.2);
       if (c.hang.position.y >= 19.5) c.state = "hanging";
@@ -637,27 +817,43 @@ function updateProps(dt, time) {
   A.crates.forEach(c => { if (c.used && c.lid.rotation.x > -1.9) c.lid.rotation.x -= dt * 5; });
   A.braziers.forEach((b, i) => {
     if (!b.lit) return;
+    b.timer -= dt;                                             // 限時增益：熄滅後可重點
+    if (b.timer <= 0) {
+      b.lit = false; b.flame.visible = false; b.light.intensity = 0;
+      hint("一座火盆熄滅了 — 增益消失，可重新點燃", "", 2.2);
+      return;
+    }
+    if (b.timer < 5) b.flame.material.opacity = .45 + Math.sin(time * 18 + i) * .3;
     const f = 1 + Math.sin(time * 11 + i * 2.4) * .16 + Math.sin(time * 23 + i) * .08;
     b.flame.scale.set(f, f * (1 + Math.sin(time * 9 + i) * .12), f);
     b.light.intensity = 82 + Math.sin(time * 13 + i * 3) * 16;
   });
   A.flames.forEach((f, i) => { if (f.visible) f.rotation.y = time * 2.2 + i; });
-  if (A.shaft) A.shaft.material.opacity = .085 + Math.sin(time * .6) * .025;
+  if (A.shaft) {
+    const so = .16 + Math.sin(time * .6) * .04;
+    if (A.shaft.material.uniforms) A.shaft.material.uniforms.uOpacity.value = so;
+    else A.shaft.material.opacity = so;
+  }
   /* 機關互動提示（覆寫一般 prompt，戰鬥中也可操作） */
   let best = null, bd = 4.4;
   const consider = (x, z, txt, fn) => {
     const d = Math.hypot(lp.x - x, lp.z - z);
     // 互動高度門檻 |Δy|<1.8（與一般互動點一致）
-    if (d < bd && Math.abs(P.pos.y - cfg.arena.floorY) < (kernel.INTERACT_DY || 1.8)) {
+    // 防誤觸：須面向機關（視角差 <70°）才出 E 提示，路過不觸發
+    const facing = Math.abs(kernel.angleDiff(P.yaw,
+      Math.atan2(x - lp.x, z - lp.z))) < 1.22 || d < 1.6;
+    if (d < bd && facing && Math.abs(P.pos.y - cfg.arena.floorY) < (kernel.INTERACT_DY || 1.8)) {
       bd = d; best = { txt, fn, target: arenaPos(x, 1.8, z) };
     }
   };
   A.pillars.forEach(p => { if (p.state === "standing")
-    consider(p.x, p.z, "推倒石柱（倒向場心）", () => topplePillar(p, false)); });
+    consider(p.x, p.z, "推倒石柱（朝你面對的方向倒）",
+      () => topplePillar(p, false, toLocal(P.pos))); });
   A.braziers.forEach(b => { if (!b.lit)
-    consider(b.x, b.z, "點燃火盆（照亮弱點）", () => igniteBrazier(b)); });
+    consider(b.x, b.z, "點燃火盆（增益 " + Math.round(cfg.props.brazierDur || 25) + " 秒）",
+      () => igniteBrazier(b)); });
   A.chandeliers.forEach(c => { if (c.state === "hanging")
-    consider(c.winchX, c.winchZ, "斬斷吊燈鐵鏈", () => dropChandelier(c)); });
+    consider(c.winchX, c.winchZ, "斬斷吊燈鐵鏈（一次性）", () => dropChandelier(c)); });
   A.crates.forEach(c => { if (!c.used)
     consider(c.x, c.z, "打開補給箱", () => openCrate(c)); });
   if (!S.fighting && S.state !== "dying" && S.state !== "dead")
@@ -692,6 +888,15 @@ function applyPose(dt, time) {
   B.core.material.emissiveIntensity = S.fighting || S.state === "dying" ? corePulse : .35;
   B.core.rotation.y = time * .8;
   B.coreLight.intensity = S.fighting ? (S.weakT > 0 ? 110 : 55) : B.coreLight.intensity;
+  /* 階段氣場：P1 微光、P2 橙焰、P3 紅焰脈動（顏色在 phaseChange 切換） */
+  if (B.auraMat) {
+    const base = !S.fighting ? 0 : S.phase === 1 ? .05 : S.phase === 2 ? .11 : .17;
+    B.auraMat.opacity = base * (1 + Math.sin(time * (S.phase >= 3 ? 7 : 3.4)) * .35);
+    if (B.aura) { const sc = 1 + Math.sin(time * 2.6) * .03; B.aura.scale.set(sc, 1, sc); }
+  }
+  if (B.auraRingMat)
+    B.auraRingMat.opacity = !S.fighting ? 0 :
+      (S.phase === 1 ? .18 : S.phase === 2 ? .34 : .5) * (1 + Math.sin(time * 4.2) * .25);
   /* 步伐：移動距離驅動相位防滑步 */
   const swing = Math.sin(S.walkPhase) * .52 * S.moving;
   B.legL.hip.rotation.x = swing; B.legR.hip.rotation.x = -swing;
@@ -712,6 +917,9 @@ const POSES = {
   stagger:   { shRx: .55, shRz: -.5, elRx: -.25, shLx: .6, shLz: .55, elLx: -.3, chestRx: .42, chestRy: .18, hipsY: 2.45, headRx: .5, door: 1 },
   phase:     { shRx: -2.7, shRz: -1.1, elRx: -.5, shLx: -2.7, shLz: 1.1, elLx: -.5, chestRx: -.2, chestRy: 0, hipsY: 3.4, headRx: -.42, door: 1 },
   recover:   { shRx: -.1, shRz: -.35, elRx: -.7, shLx: -.05, shLz: .35, elLx: -.6, chestRx: .2, chestRy: 0, hipsY: 2.95, headRx: .24, door: .35 },
+  throwTele: { shRx: -3.1, shRz: -.9, elRx: -1.15, shLx: -.5, shLz: .8, elLx: -.5, chestRx: -.16, chestRy: -.55, hipsY: 3.3, headRx: -.12, door: .35 },
+  throwHit:  { shRx: -.35, shRz: .45, elRx: -.12, shLx: -.7, shLz: .4, elLx: -.7, chestRx: .34, chestRy: .62, hipsY: 2.95, headRx: .2, door: .3 },
+  intro:     { shRx: -.95, shRz: -.75, elRx: -.55, shLx: -.2, shLz: .4, elLx: -.7, chestRx: .07, chestRy: 0, hipsY: 3.1, headRx: .12, door: .12 },
 };
 
 /* ══════════ 主更新 ══════════ */
@@ -767,10 +975,17 @@ function updateBoss(dt, time) {
   }
   updateProps(dt, time);
   updateMinions(dt, time);
+  updateThrow(dt);
   /* Boss 狀態機 */
   const distP = dist2D(P.pos, S.pos);
   S.moving = Math.max(0, S.moving - dt * 3);
   if (S.state === "dormant") setPose(POSES.dormant);
+  else if (S.state === "intro") {
+    /* 進場演出：前段沉睡、咆哮點後挺身（與介紹視窗同步） */
+    setPose(S.stateT > (kernel.bossCineState && kernel.bossCineState.short ? .7 : 2.3)
+      ? POSES.intro : POSES.dormant);
+    S.yaw += clamp(kernel.angleDiff(S.yaw, 0), -dt * 1.2, dt * 1.2);
+  }
   else if (S.state === "dying") {
     S.dyingT += dt;
     setPose(POSES.stagger);
@@ -796,22 +1011,40 @@ function updateBoss(dt, time) {
     const mv = cfg.moves[S.move];
     const tele = mv.telegraph * (S.phase === 3 ? .88 : 1);
     setPose(S.move === "sweep" ? POSES.sweepTele :
+            S.move === "throw" ? POSES.throwTele :
             S.move === "summon" ? POSES.summon : POSES.slamTele);
     /* 前搖期間緩慢轉向玩家（可讀、可走位躲） */
     const want = Math.atan2(P.pos.x - S.pos.x, P.pos.z - S.pos.z);
     S.yaw += clamp(kernel.angleDiff(S.yaw, want), -dt * .55, dt * .55);
+    if (S.move === "sweep") {                                  // 扇形 decal 跟轉向同步
+      sectorDecal.position.set(S.pos.x, cfg.arena.floorY + .07, S.pos.z);
+      sectorDecal.rotation.z = -S.yaw + Math.PI / 2;
+    }
+    if (S.move === "throw" && S.throwAim) {
+      if (S.stateT < tele * .55) {                             // 前段追蹤、後段鎖定給反應窗
+        S.throwAim.x += (P.pos.x - S.throwAim.x) * Math.min(1, dt * 5);
+        S.throwAim.z += (P.pos.z - S.throwAim.z) * Math.min(1, dt * 5);
+      }
+      updateThrowLine();
+    }
     if ((S.move === "slam" || S.move === "combo") && S.stateT < tele * .45) {
       S.impact.x += (P.pos.x - S.impact.x) * dt * 1.6;
       S.impact.z += (P.pos.z - S.impact.z) * dt * 1.6;
       circleDecal.position.x = S.impact.x; circleDecal.position.z = S.impact.z;
     }
     const pulse = .32 + .3 * Math.sin(time * 16) * (S.stateT / tele);
-    sectorDecal.material.opacity = circleDecal.material.opacity = pulse + .25;
+    sectorDecal.material.opacity = pulse + .25;
+    circleDecal.traverse(o => { if (o.isMesh) o.material.opacity =
+      (o.userData.baseOp != null ? o.userData.baseOp : .5) * (0.75 + pulse); });
+    if (throwLine && throwLine.visible)
+      throwLine.traverse(o => { if (o.isMesh) o.material.opacity =
+        (o.userData.baseOp != null ? o.userData.baseOp : .5) * (0.8 + pulse); });
     if (S.stateT >= tele) strikeMove();
   }
   else if (S.state === "strike") {
     const mv = cfg.moves[S.move];
     setPose(S.move === "sweep" ? POSES.sweepHit :
+            S.move === "throw" ? POSES.throwHit :
             S.move === "summon" ? POSES.summon : POSES.slamHit);
     if (S.stateT >= mv.strike) {
       if (S.move === "combo" && --S.comboLeft > 0) { startMove("combo"); }
@@ -936,12 +1169,36 @@ export async function init(context) {
   sectorDecal = new T.Mesh(new T.CircleGeometry(1, 28, -cfg.moves.sweep.arc, cfg.moves.sweep.arc * 2), decalMat());
   sectorDecal.rotation.x = -Math.PI / 2; sectorDecal.visible = false; sectorDecal.renderOrder = 3;
   kernel.scene.add(sectorDecal);
-  circleDecal = new T.Mesh(new T.RingGeometry(.82, 1, 40), decalMat());
-  circleDecal.rotation.x = -Math.PI / 2; circleDecal.visible = false; circleDecal.renderOrder = 3;
+  /* slam 雙圈：內圈=直擊判定（radius×.62，深紅實填）、外圈=衝擊波範圍（橙，淡）
+     預警範圍與實際判定一致，不再誤導走位 */
+  circleDecal = new T.Group(); circleDecal.visible = false;
+  const mkDecal = (geo, color, op) => {
+    const m = new T.Mesh(geo, new T.MeshBasicMaterial({ color, transparent: true, opacity: op,
+      blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }));
+    m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.userData.baseOp = op;
+    circleDecal.add(m); return m;
+  };
+  mkDecal(new T.CircleGeometry(.62, 40), 0xff2e2e, .5);        // 直擊區
+  mkDecal(new T.RingGeometry(.60, .64, 40), 0xffd9a0, .95);    // 直擊邊界亮環
+  mkDecal(new T.RingGeometry(.64, 1, 44), 0xff8a34, .22);      // 衝擊波區
+  mkDecal(new T.RingGeometry(.97, 1, 44), 0xffa63e, .8);       // 外緣
   kernel.scene.add(circleDecal);
-  const circleFill = new T.Mesh(new T.CircleGeometry(.82, 40), decalMat());
-  circleFill.material.opacity = .22; circleFill.renderOrder = 2;
-  circleDecal.add(circleFill);
+  /* 門閂投擲預警線＋落點圈（group 朝向由 updateThrowLine 對齊） */
+  throwLine = new T.Group(); throwLine.visible = false;
+  const stripMat = new T.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .34,
+    blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  const strip = new T.Mesh(new T.PlaneGeometry(cfg.moves.throw.radius * 2, 1), stripMat); // 預警帶寬=命中直徑（半寬=radius）
+  strip.rotation.x = -Math.PI / 2; strip.renderOrder = 3; strip.userData.baseOp = .34;
+  const ringMat = stripMat.clone(); ringMat.opacity = .85;
+  const ring = new T.Mesh(new T.RingGeometry(1.35, 1.7, 36), ringMat);
+  ring.rotation.x = -Math.PI / 2; ring.renderOrder = 3; ring.userData.baseOp = .85;
+  throwLine.add(strip, ring);
+  throwLine.userData = { strip, ring };
+  kernel.scene.add(throwLine);
+  /* 門閂投擲物本體（木閂＋銅箍＋鋼帶，程序化） */
+  throwBolt = kernel.buildThrowBolt ? kernel.buildThrowBolt() : new T.Group();
+  throwBolt.visible = false;
+  kernel.scene.add(throwBolt);
   for (let i = 0; i < 3; i++) {
     const mesh = new T.Mesh(new T.RingGeometry(.86, 1, 44),
       new T.MeshBasicMaterial({ color: 0xffa63e, transparent: true, opacity: .7,
@@ -954,6 +1211,8 @@ export async function init(context) {
   if (window.__floor56) window.__floor56.boss = {
     enter: enterBossArena, exit: exitBossArena, state: S,
     damage: n => damageBoss(n, null, {}),
+    forceMove: name => { if (S.fighting) startMove(name); },
+    setPhase: n => { if (n > S.phase) phaseChange(n); },
     setHp: n => { S.hp = n; updateBar(); },
   };
 }

@@ -87,6 +87,7 @@ const FLOOR_TAG_RE = /^f\d{3}$/;
 const isStr = (v) => typeof v === 'string';
 const isStrOrNull = (v) => v === null || typeof v === 'string';
 const isArr = Array.isArray;
+const isResume = (r) => isObj(r) && isInt(r.floor, 1, 100) && isStrOrNull(r.scene) && isStrOrNull(r.safe_point);
 export function validate(d) {
   const e = [];
   const need = (ok, msg) => { if (!ok) e.push(msg); return ok; };
@@ -111,6 +112,7 @@ export function validate(d) {
     for (const k of ['unlocked_floors', 'cleared_bosses'])
       need(isArr(g[k]) && g[k].every((n) => isInt(n, 1, 100)), `progression.${k}`);
     opt(g, 'last_attack_bonuses', (v) => isArr(v) && v.every(isStr), 'progression.last_attack_bonuses');
+    opt(g, 'resume', isResume, 'progression.resume');
   }
   const inv = d.inventory;
   if (need(isObj(inv), 'inventory')) {
@@ -187,6 +189,13 @@ export function hasKeyItem(doc, id) {
   if (doc?.key_items?.some((k) => k.item_id === id)) return true;
   // 過渡期：舊樓層可能把關鍵物品放在 inventory.items（標了 key_item: false、或已分類未標記的一般物品不算）
   return legacyKeyIndex(doc?.inventory?.items, id) >= 0;
+}
+// 建議的續玩位置：格式完整、而且記在存檔目前樓層的 resume 才算數；其他情況回 null
+export function resumePoint(doc) {
+  const p = doc?.progression;
+  const r = p?.resume;
+  if (!isResume(r) || r.floor !== p.current_floor) return null;
+  return { floor: r.floor, scene: r.scene, safe_point: r.safe_point };
 }
 export function itemsByTab(doc) {
   const tabs = { equipment: [], consumable: [], material: [], uncategorized: [], key: clone(doc?.key_items || []) };
@@ -406,7 +415,17 @@ function makeWriter(doc, me, floor, log) {
       return true;
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
-    enterFloor() { doc.progression.current_floor = floor; },
+    // 帶 scene 或 safePoint 時整個換掉 resume；都沒帶時保留本層的、清掉別層的
+    enterFloor(at = {}) {
+      if (!isObj(at)) throw new TypeError('enterFloor needs an object');
+      const { scene, safePoint } = at;
+      for (const [k, v] of Object.entries({ scene, safePoint }))
+        if (v !== undefined && !isStrOrNull(v)) throw new TypeError(`enterFloor ${k} must be a string or null`);
+      const g = doc.progression;
+      g.current_floor = floor;
+      if (scene !== undefined || safePoint !== undefined) g.resume = { floor, scene: scene ?? null, safe_point: safePoint ?? null };
+      else if (g.resume && g.resume.floor !== floor) delete g.resume;
+    },
     clearBoss() {
       if (!doc.progression.cleared_bosses.includes(floor)) doc.progression.cleared_bosses.push(floor);
       if (floor < 100 && !doc.progression.unlocked_floors.includes(floor + 1)) doc.progression.unlocked_floors.push(floor + 1);

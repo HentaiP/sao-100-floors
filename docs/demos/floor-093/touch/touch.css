@@ -1,0 +1,60 @@
+/* 手機版：重排 Demo 的 HUD，並畫出觸控按鍵。只在 body.touch 時作用。 */
+.touch { --l: env(safe-area-inset-left, 0px); --r: env(safe-area-inset-right, 0px); --t: env(safe-area-inset-top, 0px); --b: env(safe-area-inset-bottom, 0px); touch-action: none; overscroll-behavior: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; position: fixed; inset: 0; }
+.touch canvas { touch-action: none; }
+.touch #skills, .touch #sw, .touch #badge { display: none; }
+.touch .sheet, .touch dialog { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+
+/* HUD：上方置中是她的血條，左上是自己與隊友 */
+.touch #boss { top: calc(var(--t) + 8px); width: min(440px, 40vw); }
+.touch #boss .name { font-size: 14px; }
+.touch #boss .bar { height: 10px; }
+.touch #team { left: calc(var(--l) + 14px); top: calc(var(--t) + 8px); width: min(200px, 20.5vw); gap: 4px; }
+.touch .unit { --h: 9px; padding: 2px 0 0 6px; } .touch .unit.me { --h: 13px; } .touch .unit .who, .touch .unit.me .who { font-size: 12px; min-width: 28px; padding-right: 5px; } .touch .unit .info { font-size: 11px; line-height: 1.35; }
+.touch #fps { top: calc(var(--t) + 58px); right: calc(var(--r) + 14px); font-size: 11px; }
+.touch #msg { top: calc(var(--t) + 62px); padding: 4px 14px 6px; width: max-content; max-width: min(56vw, 460px); font-size: 13px; line-height: 1.45; }
+.touch #msg strong { font-size: 17px; }
+.touch .sheet { width: calc(100vw - var(--l) - var(--r) - 20px); max-height: calc(100% - var(--t) - var(--b) - 12px); padding: 14px 16px; font-size: 14px; }
+.touch .sheet > .row { bottom: -14px; margin: 0 -16px -14px; padding: 10px 16px 14px; }
+.touch .sheet h1, .touch .sheet h2 { font-size: 20px; }
+.touch .sheet button { min-height: 46px; padding: 8px 20px; }
+
+/* 按鍵：外層是觸控範圍，內層是外觀。--x、--y 是中心離右下角的距離 */
+#pad { position: fixed; inset: 0; z-index: 5; pointer-events: none; color: #eef4fb; font-weight: 600; user-select: none; -webkit-user-select: none; }
+#pad[hidden] { display: none; }
+#pad .zone { position: absolute; left: 0; bottom: 0; width: 46%; top: 24%; pointer-events: auto; touch-action: none; }
+#pad .flick { position: absolute; right: 0; bottom: 0; left: 46%; top: 24%; pointer-events: auto; touch-action: none; } #pad.look .flick { top: 15%; }   /* 要轉鏡頭的地圖：按鍵上方的空位也能拖 */
+#pad .stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgba(226, 236, 246, .55); background: radial-gradient(circle, rgba(255, 255, 255, .07) 40%, rgba(12, 20, 32, .38)); opacity: 0; transition: opacity .12s; }   /* 走路時才出現 */
+#pad .stick i { position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, #fff8, #d8e3ee99 45%, #8aa0b499); }
+#pad .stick.walk { opacity: .9; } #pad .stick.run { border-color: #f5ab32; box-shadow: 0 0 14px #f5ab3288; }
+#pad button, #pad .dodge { position: absolute; right: calc(var(--r) + var(--x) * 1px - var(--s) * .5px); bottom: calc(var(--b) + var(--y) * 1px - var(--s) * .5px); width: calc(var(--s) * 1px); height: calc(var(--s) * 1px); padding: 0; border: 0; background: none; border-radius: 50%; pointer-events: auto; touch-action: none; color: inherit; font: inherit; }
+#pad button span, #pad .dodge span { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; border-radius: 50%; overflow: hidden; font-size: 14px; line-height: 1.2; background: rgba(12, 20, 32, .5); border: 2px solid rgba(226, 236, 246, .5); text-shadow: 0 1px 2px #000; }
+#pad button.down span { transform: scale(.92); background: rgba(245, 171, 50, .45); border-color: #f5ab32; }
+#pad .attack span { font-size: 19px; border-color: rgba(245, 171, 50, .85); } #pad .guard span { border-color: #7fb2e0; } #pad .dodge { pointer-events: none; } #pad .dodge span { padding: 0 19px; font-size: 12px; background: rgba(12, 20, 32, .22); border: 2px dashed #6fe3d288; } #pad .dodge.hit span { padding: 0; font-size: 30px; border-style: solid; background: rgba(111, 227, 210, .35); }
+#pad .skill span { font-size: 13px; } #pad .skill span::before { content: ''; position: absolute; inset: 0; background: rgba(96, 200, 255, .4); transform: scaleY(var(--p, 0)); transform-origin: bottom; z-index: -1; }
+#pad .skill.on span { border-color: #60c8ff; } #pad .skill.lock span::before { background: rgba(238, 148, 132, .5); }
+#pad .switch { opacity: .45; } #pad .switch.can { opacity: 1; } #pad .switch.can span { background: #f0cf9a; color: #2a1f10; border-color: #fff; text-shadow: none; }
+#pad .skill.copied span { border-color: #ff9fc0; box-shadow: 0 0 14px #ff7fae; } #pad .skill.copied span::after { content: '它在用'; font-size: 11px; line-height: 1.1; color: #ffc2d6; }
+/* 試做（?parry=1，手勢版）：沒有格擋鍵。停住格擋時是藍色，現在往上滑就是彈反時變金色 */
+#pad.brace .dodge span { border-color: #7fb2e0; } #pad.chance .dodge span { border: 3px solid #f0cf9a; color: #f0cf9a; background: rgba(240, 207, 154, .22); } #pad .dodge.swat span { border-color: #f0cf9a; background: rgba(240, 207, 154, .4); }
+#pad.hands .dodge:not(.hit) span { padding: 0; white-space: pre-line; text-align: center; } #pad.hands .dodge.hit span { font-size: 26px; white-space: nowrap; }
+#pad button.off { display: none; } #pad .north { opacity: .4; } #pad .north.can { opacity: 1; } #pad .north span { border-color: #6fe3d2; }
+#pad .menu { right: calc(var(--r) + 14px); top: calc(var(--t) + 8px); bottom: auto; width: 46px; height: 46px; border-radius: 12px; } #pad .menu span { border-radius: 12px; font-size: 20px; }
+
+/* 直式：她的血條獨佔第一行，自己的血條在下一行，訊息再往下 */
+@media (orientation: portrait) {
+  .touch #boss { left: calc(var(--l) + 14px); transform: none; width: calc(100vw - var(--l) - var(--r) - 90px); }
+  .touch #team { top: calc(var(--t) + 58px); width: min(250px, calc(100vw - 100px)); }
+  .touch #fps { top: calc(var(--t) + 112px); }
+  .touch #msg { top: calc(var(--t) + 134px); max-width: calc(100vw - 32px); }
+  .touch .sheet { font-size: 13px; } .touch .sheet th, .touch .sheet td { padding-right: 6px; } .touch .sheet th { white-space: normal; }
+}
+
+/* 直式單手：整個下半部是手勢區，按鍵貼著拇指那一側與底邊；.left 是左手 */
+#pad .tip, #pad .hand { display: none; } #pad button[hidden] { display: none; }
+#pad.solo .zone { width: 100%; top: 34%; } #pad.solo .flick { display: none; }
+#pad.solo .tip { display: block; position: absolute; right: 96px; bottom: calc(var(--b) + 74px); margin: 0; width: 260px; text-align: center; font-size: 12px; font-weight: 400; opacity: .75; text-shadow: 0 1px 3px #000; }
+#pad.solo .stick.on ~ .tip, #pad.known .tip { opacity: 0; }
+#pad.solo .dodge { display: none; }
+#pad.solo .guard span { font-size: 18px; }
+#pad.solo .hand { display: block; right: calc(var(--r) + 14px); top: calc(var(--t) + 62px); bottom: auto; width: 46px; height: 46px; } #pad.solo .hand span { border-radius: 12px; font-size: 20px; }
+#pad.solo.left button:not(.hand, .menu) { right: auto; left: calc(var(--l) + var(--x) * 1px - var(--s) * .5px); } #pad.solo.left .tip { right: auto; left: 96px; }

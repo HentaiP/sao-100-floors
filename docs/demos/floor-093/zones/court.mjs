@@ -1,11 +1,11 @@
 // 眠櫻庭：守層戰區域（FR-2 – FR-8、FR-12、FR-15、FR-16）。
 // 畫面、特效與事件處理沿用本機試做（已試玩通過），只把文字換成雙語、聲音換成合成音效、天空換成全塔共用天空。
 import * as THREE from 'three';
-import * as C from '../rules/combat.mjs';
-import { buildCaptain, makeEnv } from '../models/captain.mjs';
-import { createFighter } from '../models/fighter.mjs';
-import { captainPose, fighterPose } from '../models/poses.mjs';
-import { buildCourtyard } from '../scene/court-scene.mjs';
+import * as C from '../boss/rules/combat.mjs';
+import { buildCaptain, makeEnv } from '../core/env.mjs';
+import { createFighter } from '../core/fighter.mjs';
+import { captainPose, fighterPose } from '../boss/poses/court-poses.mjs';
+import { buildCourtyard } from '../boss/court-scene.mjs';
 import { createPetals, DENSITY } from '../scene/petals.mjs';
 import { BAR_TRACK } from '../audio/sound.mjs';
 

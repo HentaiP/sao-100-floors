@@ -15,11 +15,14 @@ function loop(){
   const now=performance.now();
   let dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(dt<=0)dt=.016;
+  const realDt=dt; /* 演出模組以真實時間驅動（慢動作不拖慢運鏡） */
   if(kernel.hitstopT>0){kernel.hitstopT-=dt;dt*=.07} /* hitstop 45-90ms 頓幀 */
-  frame(dt);
+  if(kernel.timeScale&&kernel.timeScale!==1)dt*=kernel.timeScale; /* Boss 擊殺慢動作 */
+  frame(dt,realDt);
 }
 
-function frame(dt,skipRender){
+function frame(dt,realDt){
+  const skipRender=realDt===true; if(skipRender)realDt=dt;
   elapsed+=dt;const t=elapsed;
   frameCount++;fpsT+=dt;
   if(fpsT>=1){window.__fps=frameCount;frameCount=0;fpsT=0}
@@ -32,6 +35,7 @@ function frame(dt,skipRender){
     kernel.updateNPCs(t,dt);
     kernel.updateMonsters(t,dt);
     if(kernel.updateBoss)kernel.updateBoss(t,dt);
+    if(kernel.bossCine)kernel.bossCine.update(t,realDt||dt); /* 運鏡覆寫在玩家相機之後 */
     kernel.updateAmbient(t,dt);
     kernel.updateFX(dt);
     // 旅館休息對話自動關閉：dist>4.5m 或滿 4 秒淡出

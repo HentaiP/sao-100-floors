@@ -13,6 +13,7 @@ import {
 import { fromLegacy, LEGACY_PROFILES } from '../../shared/stats/legacy.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { defineQuests, createQuestLog } from '../../shared/quest-log/quest-log.js';
+import { discQuestDefs } from './disc/story.js';
 import { createLifeSkills } from '../../shared/life-skills/life-skills.js';
 import { createShop } from '../../shared/shop/shop.js';
 import {
@@ -241,7 +242,8 @@ export const FLOOR15_QUEST_DEFS = defineQuests([
     title: '雙岬燈塔的潮鐘和聲',
     steps: [{ id: 'accept' }, { id: 'ring-beacon' }, { id: 'report' }],
     reward: { id: 'reward_f015_twin_beacon', col: 1200 }
-  }
+  },
+  ...discQuestDefs()
 ]);
 
 export function createFloor15QuestLog({ flags = () => undefined, storage = undefined, memoryOnly = false, readOnly = false } = {}) {

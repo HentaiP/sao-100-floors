@@ -238,11 +238,56 @@ function buildBossFlora() {
   }
   ch.torso.add(kernel.partMesh(necklace, petalMat));
 
+  /* 氣場花瓣環：雙層旋轉瓣環（合併單 mesh，pose 依階段加速/變色） */
+  const auraMat = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: .45, side: THREE.DoubleSide,
+    emissive: 0xf24f8e, emissiveIntensity: .55, transparent: true, opacity: .92,
+  });
+  const auraItems = [];
+  for (let ring = 0; ring < 2; ring++) {
+    const n = ring ? 14 : 18, R = ring ? .78 : .98, y = ring ? .62 : .3;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * kernel.TAU + ring * .22;
+      auraItems.push([kernel.SPH(.5, 12, 9),
+        kernel.MM(kernel.M(0, 0, 0, a), kernel.M(0, y, R, 0, -.5, 0, .17, .34, .055)),
+        [0xff9ec6, 0xffc4dc, 0xc4a8f0, 0xffe9a8][(i + ring) % 4]]);
+    }
+  }
+  const aura = kernel.partMesh(auraItems, auraMat);
+  aura.castShadow = false;
+  ch.hips.add(aura);
+  /* 背後光暈（加色精靈，輪廓震懾） */
+  const haloTex = kernel.tex(kernel.cnv(256, 256, g => {
+    const gr = g.createRadialGradient(128, 128, 8, 128, 128, 128);
+    gr.addColorStop(0, "rgba(255,220,238,.95)");
+    gr.addColorStop(.32, "rgba(255,158,198,.5)");
+    gr.addColorStop(.62, "rgba(196,120,220,.22)");
+    gr.addColorStop(1, "rgba(160,80,200,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 256, 256);
+    g.strokeStyle = "rgba(255,217,138,.8)"; g.lineWidth = 5;
+    g.beginPath(); g.arc(128, 128, 96, 0, 7); g.stroke();
+    g.strokeStyle = "rgba(255,183,207,.55)"; g.lineWidth = 3;
+    g.beginPath(); g.arc(128, 128, 112, 0, 7); g.stroke();
+    for (let i = 0; i < 12; i++) {           // 環上花瓣刻度
+      const a = i / 12 * Math.PI * 2;
+      g.save(); g.translate(128 + Math.cos(a) * 96, 128 + Math.sin(a) * 96);
+      g.rotate(a + Math.PI / 2); g.fillStyle = "rgba(255,240,246,.9)";
+      g.beginPath(); g.ellipse(0, 0, 7, 15, 0, 0, 7); g.fill(); g.restore();
+    }
+  }), false);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: haloTex, transparent: true, opacity: .5, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  }));
+  halo.scale.set(2.5, 2.5, 1); halo.position.set(0, .42, -.34);
+  ch.torso.add(halo);
+
   root.traverse(m => { if (m.isMesh) m.castShadow = true; });
+  aura.castShadow = false;
   return {
     root, ch, skirt, crown, backPetals, backFan, wings, armL, armR,
     coreGrp, core, coreInner, corePetals, coreMat, coreLight, antennae,
-    petalMat, leafMat,
+    petalMat, leafMat, aura, auraMat, halo,
   };
 }
 
@@ -307,11 +352,25 @@ function poseBossFlora(rig, t, dt, p) {
     g.rotation.z = Math.sin(t * 2.4 + i * 2.2) * .14;
     g.rotation.x = Math.cos(t * 1.9 + i) * .1;
   });
+  // 氣場環旋轉＋光暈呼吸（階段越高越快越亮）
+  const ph = p.phase || 1;
+  rig.aura.rotation.y = t * (0.9 + ph * .55 + (p.enrage || 0) * 1.6);
+  rig.aura.rotation.x = Math.sin(t * .8) * .1;
+  rig.aura.scale.setScalar(.55 + bloom * .55 + (p.auraBurst || 0) * .8);
+  rig.auraMat.emissiveIntensity = .4 + ph * .22 + (p.enrage || 0) * .8 + (p.auraBurst || 0) * 1.6;
+  rig.auraMat.opacity = .35 + bloom * .6;
+  rig.halo.material.opacity = (.28 + bloom * .3 + (p.enrage || 0) * .3 +
+    Math.sin(t * 2.3) * .06 + (p.auraBurst || 0) * .4);
+  const hs = 2.3 + bloom * .5 + (p.auraBurst || 0) * 1.1;
+  rig.halo.scale.set(hs, hs, 1);
+  rig.halo.material.rotation = t * .12;
   // 狂暴變色：花瓣染深紅紫
   const e = kernel.clamp(p.enrage || 0, 0, 1);
   rig.petalMat.color.setRGB(1, 1 - e * .42, 1 - e * .3);
   rig.petalMat.emissive.setHex(e > .5 ? 0xb81c4a : 0xd84f8a);
-  rig.petalMat.emissiveIntensity = .07 + e * .3 + (p.hurt || 0) * .8;
+  rig.petalMat.emissiveIntensity = .07 + e * .3 + (p.hurt || 0) * .8 +
+    (ph === 2 ? .1 : 0) + (p.auraBurst || 0) * .5;
+  if (ph === 2 && e <= .5) rig.petalMat.emissive.setHex(0xc43a9e); // P2 粉紫階段色
 }
 
 export function register(context) {

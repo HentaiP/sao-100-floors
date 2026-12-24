@@ -315,20 +315,20 @@ texWindow = kernel.makeTex(128,192,function(g,w,h){
 kernel.MAT = {
   /* Gemini 死黑修正：主牆 #C8D0D8 r.72 m.15（紋理近白亮度圖、暗部 #6E8299）；
      屋頂/尖塔鋼 #4A5A6E r.32 m.78；稜線鑲邊 trim #8FA4BC r.24 m.88 */
-  stone:kernel.std({map:texStone,color:0xc8d0d8,roughness:.72,metalness:.15}),
+  stone:kernel.std({map:texStone,color:0xb4bfca,roughness:.88,metalness:.04}), /* 石：冷灰、粗糙、幾乎不反光 */
   stoneInner:kernel.std({map:texStone,color:0x8e9aa6,roughness:.86,metalness:.05,side:kernel.THREE.BackSide}), /* 塔樓內殼/石磚 rough .86 */
   stoneTile:kernel.std({map:texStone,color:0xb8c2cc,roughness:.86,metalness:.06}), /* 室內石磚 rough .86 */
   cabinetWood:kernel.std({map:kernel.texWood,color:0xc8a878,roughness:.72}), /* 木櫃 rough .72 */
   snowEdge:kernel.std({color:0xeaf2f8,roughness:.90}), /* 冰湖邊緣積雪 #EAF2F8 rough .90 */
-  steel:kernel.std({map:texSteel,color:0xc8d0d8,roughness:.72,metalness:.15}),
-  darkSteel:kernel.std({color:0x4a5a6e,roughness:.32,metalness:.78}), /* roof/spire steel #4A5A6E */
+  steel:kernel.std({map:texSteel,color:0xd6e0ea,roughness:.34,metalness:.88}), /* 鋼：亮面高金屬，與石/灰泥拉開 */
+  darkSteel:kernel.std({color:0x46586c,roughness:.4,metalness:.8}), /* 深鋼結構 */
   trim:kernel.std({color:0x8fa4bc,roughness:.24,metalness:.88}), /* ridge trim #8FA4BC */
   silver:kernel.std({color:0xd7e4ee,roughness:.18,metalness:1}),
   brass:kernel.std({color:0xb08a3e,roughness:.3,metalness:.95}),
-  plaster:kernel.std({map:texPlaster,color:0xc8d0d8,roughness:.72,metalness:.15}), /* main wall #C8D0D8 */
+  plaster:kernel.std({map:texPlaster,color:0xe8dfcc,roughness:.94,metalness:0}), /* 灰泥：暖奶油色、霧面 */
   wood:kernel.std({map:kernel.texWood,roughness:.88}),
   darkWood:kernel.std({color:0x4a3722,roughness:.9}),
-  roof:kernel.std({map:texRoof,color:0x4a5a6e,roughness:.32,metalness:.78}), /* roof steel #4A5A6E */
+  roof:kernel.std({map:texRoof,color:0x3c4c60,roughness:.46,metalness:.7}), /* 屋頂鋼瓦：比 darkSteel 深一階 */
   rock:kernel.std({map:texRock,roughness:.97}),
   snowRock:kernel.std({map:texRock,color:0xd6e6f5,roughness:.9}),
   red:kernel.std({color:0xb8252a,roughness:.82}),

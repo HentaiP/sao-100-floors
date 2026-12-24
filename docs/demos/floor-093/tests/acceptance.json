@@ -4,14 +4,42 @@
   "settle_ms": 1500,
   "sample_ms": 2000,
   "budgets": {
-    "desktop": { "draw_calls": 150, "triangles": 1200000, "texture_mb": 180 }
+    "desktop": {
+      "draw_calls": 150,
+      "triangles": 1200000,
+      "texture_mb": 180
+    }
   },
   "devices": {
-    "desktop": { "width": 1280, "height": 720 }
+    "desktop": {
+      "width": 1280,
+      "height": 720
+    }
   },
   "views": [
-    { "name": "overview", "query": "zone=court" },
-    { "name": "arena", "query": "zone=court" },
-    { "name": "tree", "query": "zone=court" }
+    {
+      "name": "overview",
+      "query": "zone=court"
+    },
+    {
+      "name": "arena",
+      "query": "zone=court"
+    },
+    {
+      "name": "tree",
+      "query": "zone=court"
+    },
+    {
+      "name": "plaza",
+      "query": "zone=castle"
+    },
+    {
+      "name": "bridge",
+      "query": "zone=avenue"
+    },
+    {
+      "name": "grove",
+      "query": "zone=mountain"
+    }
   ]
 }

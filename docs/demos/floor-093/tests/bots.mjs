@@ -1,5 +1,5 @@
 // 模擬玩家：調難度與自動檢查用。「一般人」會反應慢、會看錯、會按太早。
-import { CFG, SAFE, SHADE, raised, pivot, press, release, steer, canSwitch, newGame, step, dist, rootAt, ringLive } from '../rules/combat.mjs';
+import { CFG, SAFE, SHADE, raised, pivot, press, release, steer, canSwitch, newGame, step, dist, rootAt, ringLive } from '../boss/rules/combat.mjs';
 
 export function seeded(seed) { let s = seed * 48271 % 2147483647 || 1; return () => (s = s * 16807 % 2147483647) / 2147483647; }
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)), ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地面攻擊預警範例</title>
+<style>body{margin:0;background:#10161c;overflow:hidden}canvas{display:block}#log{position:fixed;left:12px;top:12px;color:#fff;font:14px/1.6 sans-serif;text-shadow:0 1px 3px #000}</style>
+<div id="log"></div>
+<script type="module">
+// 左：扇形；右：圓形。地上的小球用同一份範圍判定，在範圍內的會變亮，看得出畫面和判定一致。
+// ?three=r170 換第 41、85 層用的版本；?t=0.6 停在指定進度；?calm=1 看減少動態效果。
+import { createGroundWarn } from './ground-warn.js';
+const q = new URLSearchParams(location.search);
+const T = await import(q.get('three') === 'r170' ? '../../demos/floor-041/three.module.min.js' : '../../demos/floor-061/vendor/three.module.js');
+const renderer = new T.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.append(renderer.domElement);
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(50, 1, .1, 200);
+scene.background = new T.Color('#10161c');
+scene.add(new T.HemisphereLight('#dfeaff', '#40382c', 2.4));
+scene.add(new T.Mesh(new T.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ color: '#6b7468', roughness: 1 })));
+const areas = [{ x: -4.4, z: 0, radius: 3.9, halfAngle: 1.1, facing: .5 }, { x: 4.4, z: 0, radius: 3.5, color: '#ffb02e' }];
+const warns = areas.map(() => createGroundWarn({ THREE: T, scene, calm: q.get('calm') === '1' }));
+const dots = [], ball = new T.SphereGeometry(.09, 10, 8), out = new T.MeshBasicMaterial({ color: '#2b3238' }), hit = new T.MeshBasicMaterial({ color: '#ffffff' });
+for (let x = -9; x <= 9; x += .6) for (let z = -4.8; z <= 4.8; z += .6) { const dot = new T.Mesh(ball, out); dot.position.set(x, .09, z); scene.add(dot); dots.push(dot); }
+function size() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  const far = Math.max(1, 1.5 / camera.aspect);
+  camera.position.set(0, 11 * far, 9 * far);
+  camera.lookAt(0, 0, 0);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', size);
+size();
+const still = q.has('t') ? Number(q.get('t')) : null, wind = 1.4, rest = .6;
+let t = 0, last = 0, on = false;
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(.05, (now - last) / 1000);
+  last = now;
+  t = still === null ? t + dt : still * wind;
+  if (t >= wind + rest) t = 0;
+  if (t < wind || still !== null) {
+    if (!on) { warns.forEach((w, i) => w.show(areas[i])); on = true; }
+    warns.forEach(w => w.progress(t / wind));
+  } else if (on) { warns.forEach(w => w.land()); on = false; }
+  for (const w of warns) w.update(dt);
+  for (const dot of dots) dot.material = warns.some(w => w.covers(dot.position.x, dot.position.z)) ? hit : out;
+  renderer.render(scene, camera);
+});
+document.getElementById('log').textContent = `three.js r${T.REVISION}｜亮的球在攻擊範圍內`;
+</script>

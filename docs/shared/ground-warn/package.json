@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared attack warning on the ground, circle and sector (three.js injected). Tests (from the repository root): node --test \"docs/shared/ground-warn/tests/*.test.mjs\""
+}

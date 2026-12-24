@@ -105,6 +105,13 @@ function movePlayerPhysics(dt){
 }
 
 function updatePlayer(dt,time){
+  if(kernel.bossCinematicActive){ /* Boss 演出中鎖操作（相機由演出接管） */
+    kernel.P.vel.x*=Math.exp(-8*dt);kernel.P.vel.z*=Math.exp(-8*dt);
+    kernel.P.atk=-1;kernel.P.jumpPrep=0;kernel.P.dashT=0;
+    kernel.P.invuln=Math.max(kernel.P.invuln,.5);
+    kernel.movePlayerPhysics(dt);updatePlayerHealth(dt);kernel.updateStamina(dt);
+    return;
+  }
   const inp=kernel.moveInput(),mag=inp.mag,wish=inp.wish;
   const sprint=(kernel.keys.ShiftLeft||kernel.keys.ShiftRight||kernel.touchSprint||Math.hypot(kernel.joy.x,kernel.joy.y)>.92)&&kernel.P.atk<0;
   kernel.P.sprinting=sprint&&mag>.05;

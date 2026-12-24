@@ -171,6 +171,8 @@ function buildColossus() {
     add(knee, SPH(.52, 18, 13), m.steel, 0, 0, .18, { sz: .8 });            // 膝甲
     add(knee, CYL(.09, .16, .85, 8), m.woodD, 0, -.1, .62, { rx: 1.25 });   // 膝部木楔
     add(knee, RB(.92, 1.5, 1.05, .18), m.stoneD, 0, -.78, 0);
+    add(knee, RB(.7, 1.1, .14, .05), m.steel, 0, -.72, .56);                // 脛甲鋼板
+    add(knee, RB(.06, .8, .05, .02), m.crack, side * .3, -.8, .62, { rz: .4, noShadow: true });
     add(knee, RB(1.02, .34, 1.16, .08), m.bronze, 0, -1.32, 0);             // 脛底銅箍
     add(knee, RB(1.15, .42, 1.85, .14), m.stone, 0, -1.62, .34);            // 腳掌
     for (let i = -1; i <= 1; i++) add(knee, RB(.3, .3, .55, .1), m.steelD, i * .38, -1.68, 1.32); // 腳趾鋼爪
@@ -192,12 +194,24 @@ function buildColossus() {
     const pts = [];
     [.35, 1.38, 2.42].forEach(y => { for (let i = 0; i < 6; i++) pts.push([-.7 + i * .28, y, .3]); });
     rivets(door, pts, .055);
-    add(door, TOR(.3, .055), m.bronze, side * -.55, 1.38, .34);             // 門環
+    add(door, CYL(.17, .17, .1, 14), m.steelD, side * -.55, 1.72, .3, { rx: Math.PI / 2 }); // 門環座
+    add(door, TOR(.36, .065), m.bronze, side * -.55, 1.34, .38);            // 門環（加大）
+    add(door, RB(.14, 2.75, .1, .03), m.bronze, side * .8, 1.38, .24);      // 門邊銅飾條
     add(door, RB(1.7, .34, .5, .08), m.stone, 0, 2.92, 0);                  // 門楣石
+    add(door, RB(1.5, .16, .56, .05), m.bronze, 0, 3.14, 0);                // 門楣銅冠
+    /* 門面裂紋熔光（階段分段亮起，crack 材質透明不進合併） */
+    [[-.45, 2.1, .5], [.3, 1.0, -.4], [-.1, .45, .9]].forEach(c =>
+      add(door, RB(.06, .85, .05, .02), m.crack, c[0], c[1], .3, { rz: c[2], noShadow: true }));
     doors.push(hinge);
   });
   add(chest, RB(3.5, 2.9, .8, .24), m.stone, 0, 1.95, -.62);                // 背甲石板
   add(chest, RB(3.7, .55, 1.5, .16), m.stoneD, 0, 3.55, -.1);               // 肩梁
+  add(chest, RB(3.9, .3, 1.7, .1), m.bronze, 0, 3.88, -.1);                 // 肩梁銅冠
+  [-1, 1].forEach(s2 => {                                                   // 鎖骨甲片＋鉚釘列
+    add(chest, RB(1.35, .62, .18, .07), m.steel, s2 * 1.05, 3.28, .68, { rz: s2 * -.14 });
+    const pts = []; for (let i = 0; i < 5; i++) pts.push([s2 * (0.55 + i * .26), 3.38 - i * .035, .8]);
+    rivets(chest, pts, .05);
+  });
   /* 核心：門縫後的發光結晶＋銅環＋裂紋光 */
   const coreG = grp(chest, 0, 1.95, .42);
   add(coreG, TOR(.62, .11), m.bronze, 0, 0, 0);
@@ -239,6 +253,10 @@ function buildColossus() {
     add(sh, SPH(.78, 20, 14), m.steel, side * .18, .18, 0, { sy: .82 });    // 肩甲主殼
     add(sh, SPH(.88, 20, 12), m.steelD, side * .3, -.12, 0, { sy: .5 });    // 肩甲下層
     add(sh, TOR(.8, .09, Math.PI), m.bronze, side * .3, -.3, 0, { rz: side > 0 ? Math.PI : 0 });
+    add(sh, SPH(.94, 20, 12), m.steel, side * .36, -.42, 0, { sy: .42 });   // 肩甲第三層
+    for (let i = 0; i < 3; i++)                                             // 肩甲銅釘
+      add(sh, CYL(.02, .11, .5, 8), m.bronze, side * (.05 + i * .34), .78 - i * .1, (i - 1) * .42,
+        { rz: side * -.35 });
     const pts = []; for (let i = 0; i < 8; i++) { const a = i / 8 * kernel.TAU;
       pts.push([side * .18 + Math.cos(a) * .72, .42, Math.sin(a) * .72]); }
     rivets(sh, pts, .06);
@@ -271,15 +289,48 @@ function buildColossus() {
   /* 鐵鏈垂在左臂 */
   for (let i = 0; i < 6; i++)
     add(armL.el, TOR(.17, .045), m.steelD, -.62, -.5 - i * .3, .1, { ry: i % 2 ? Math.PI / 2 : 0 });
-  /* 腰裙鋼片 */
+  /* 腰裙鋼片（雙層：上層短片＋下層長片，層次錯落） */
   for (let i = 0; i < 7; i++) { const a = (i / 6 - .5) * 2.2;
     add(hips, RB(.62, 1.0, .14, .05), i % 2 ? m.steel : m.steelD,
       Math.sin(a) * 1.55, -.55, Math.cos(a) * 1.05, { ry: a, rx: .18 }); }
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - .5) * 2.5;
+    add(hips, RB(.5, .62, .12, .05), i % 2 ? m.bronze : m.steelD,
+      Math.sin(a) * 1.62, -.18, Math.cos(a) * 1.12, { ry: a, rx: .1 }); }
+  const skirtPts = [];
+  for (let i = 0; i < 9; i++) { const a = (i / 8 - .5) * 2.5;
+    skirtPts.push([Math.sin(a) * 1.66, .08, Math.cos(a) * 1.16]); }
+  rivets(hips, skirtPts, .05);
+
+  /* 階段氣場：半透明焰殼＋腳下光環（boss.js 依階段調色/脈動，2 draw） */
+  const auraMat = new T.MeshBasicMaterial({ color: 0xffa63e, transparent: true, opacity: 0,
+    blending: T.AdditiveBlending, depthWrite: false, side: T.BackSide });
+  const aura = new T.Mesh(new T.SphereGeometry(3.1, 24, 18), auraMat);
+  aura.position.y = 4.4; aura.scale.set(1, 1.45, 1); aura.renderOrder = 4;
+  aura.userData.keep = true; root.add(aura);
+  const auraRingMat = new T.MeshBasicMaterial({ color: 0xffa63e, transparent: true, opacity: 0,
+    blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide });
+  const auraRing = new T.Mesh(new T.RingGeometry(2.5, 3.3, 44), auraRingMat);
+  auraRing.rotation.x = -Math.PI / 2; auraRing.position.y = .09; auraRing.renderOrder = 3;
+  auraRing.userData.keep = true; root.add(auraRing);
 
   root.traverse(o => { if (o.isMesh) o.receiveShadow = true; });
   mergeStatic(root);
   return { root, hips, chest, head, doors, core, coreG, coreLight, eyes, crackMat: m.crack,
-           armL, armR, legL, legR, mats: m };
+           armL, armR, legL, legR, mats: m, aura, auraMat, auraRing, auraRingMat };
+}
+
+/* ══════════ 門閂投擲物（P2 新招，boss.js 驅動飛行/回收）══════════ */
+function buildThrowBolt() {
+  const T = kernel.THREE, m = mats();
+  const g = new T.Group();
+  add(g, CYL(.17, .2, 3.4, 12), m.woodD, 0, 0, 0, { rx: Math.PI / 2 });     // 木閂身（沿 z）
+  [-1.25, 0, 1.25].forEach(z => add(g, TOR(.22, .07), m.bronze, 0, 0, z));   // 銅箍
+  add(g, CYL(.02, .24, .8, 10), m.steel, 0, 0, 2.05, { rx: Math.PI / 2 });  // 鋼尖
+  add(g, SPH(.26, 14, 10), m.bronze, 0, 0, -1.85);                          // 閂頭
+  const pts = []; for (let i = 0; i < 6; i++) pts.push([Math.cos(i) * .21, Math.sin(i) * .21, .6]);
+  rivets(g, pts, .045, m.steelD);
+  mergeStatic(g);
+  return g;
 }
 
 /* ══════════ 小巨像（召喚物，約 2.2m）══════════ */
@@ -339,6 +390,38 @@ function buildBossArena() {
     stands.setMatrixAt(si++, m4);
   }
   stands.receiveShadow = true; g.add(stands);
+  /* 看台剪影觀眾：InstancedMesh 身體＋頭（2 draw），衣色低彩度錯落 */
+  {
+    const R3 = kernel.mulberry(5602);
+    const seats = [];
+    for (let tier = 0; tier < 3; tier++) for (let i = 0; i < 44; i++) {
+      if (R3() < .38) continue;                                        // 留空位不整齊
+      const a = i / 44 * kernel.TAU + tier * .07 + (R3() - .5) * .05;
+      if (Math.abs(((a - Math.PI / 2 + Math.PI * 3) % kernel.TAU) - Math.PI) < .22) continue; // 南門視線
+      seats.push({ a, rr: R + 2.6 + tier * 2.1, y: 1.17 + tier * 1.12, s: .9 + R3() * .22 });
+    }
+    const bodyIM = new T.InstancedMesh(new T.CapsuleGeometry(.3, .62, 3, 8),
+      new T.MeshStandardMaterial({ roughness: .95 }), seats.length);
+    const headIM = new T.InstancedMesh(SPH(.21, 10, 8),
+      new T.MeshStandardMaterial({ roughness: .9 }), seats.length);
+    const cols = [0x4a4238, 0x3d4a55, 0x5c4632, 0x44503e, 0x59424a, 0x39424e, 0x6b5a40];
+    const skins = [0xc9a37e, 0xb58a62, 0xd8b48e, 0xa87a54];
+    const col = new T.Color();
+    seats.forEach((st, i) => {
+      const x = Math.cos(st.a) * st.rr, z = Math.sin(st.a) * st.rr;
+      e.set(0, -st.a - Math.PI / 2, 0); q.setFromEuler(e);
+      m4.compose(v.set(x, st.y + .62 * st.s, z), q, sc.set(st.s, st.s, st.s));
+      bodyIM.setMatrixAt(i, m4);
+      bodyIM.setColorAt(i, col.setHex(cols[(R3() * cols.length) | 0]));
+      m4.compose(v.set(x, st.y + 1.32 * st.s, z), q, sc.set(st.s, st.s, st.s));
+      headIM.setMatrixAt(i, m4);
+      headIM.setColorAt(i, col.setHex(skins[(R3() * skins.length) | 0]));
+    });
+    sc.set(1, 1, 1);
+    bodyIM.castShadow = headIM.castShadow = false;
+    g.add(bodyIM, headIM);
+    refs.audience = seats.length;
+  }
   /* 穹頂＋天窗光束 */
   const dome = add(g, new T.SphereGeometry(R + 8, 40, 18, 0, kernel.TAU, 0, Math.PI * .52),
     m.stoneD, 0, 15.5, 0, { noShadow: true });
@@ -346,7 +429,22 @@ function buildBossArena() {
     color: 0x6d675e, roughness: .95, side: T.BackSide });
   dome.castShadow = false;
   add(g, TOR(6.4, .5), m.bronze, 0, 21.5, 0, { rx: Math.PI / 2, noShadow: true });
-  const shaft = add(g, CYL(5.6, 10.5, 22, 26), m.shaft, 0, 11, 0, { noShadow: true });
+  /* 光束軟邊：fresnel 邊緣淡出＋上下漸層，不再硬邊圓錐 */
+  const shaftMat = new T.ShaderMaterial({
+    transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide,
+    uniforms: { uOpacity: { value: .16 }, uColor: { value: new T.Color(0xffe2b0) } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ vUv=uv; vec4 mv=modelViewMatrix*vec4(position,1.);
+        vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz);
+        gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform float uOpacity; uniform vec3 uColor;
+      varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main(){ float edge=pow(abs(dot(normalize(vN),normalize(vV))),1.6);
+        float vert=smoothstep(0.,.35,vUv.y)*smoothstep(1.,.55,vUv.y);
+        gl_FragColor=vec4(uColor, uOpacity*edge*vert); }`,
+  });
+  const shaft = add(g, CYL(5.6, 10.5, 22, 26), shaftMat, 0, 11, 0, { noShadow: true });
+  shaft.userData.keep = true;
   shaft.castShadow = shaft.receiveShadow = false; refs.shaft = shaft;
 
   /* 石柱陣（前景框景）：12 根環柱＋柱頭＋銅箍，InstancedMesh 合批 */
@@ -365,8 +463,8 @@ function buildBossArena() {
   cols.castShadow = cols.receiveShadow = true; g.add(cols, caps, bands);
 
   /* 旗幟（柱間垂掛，波浪預變形） */
-  for (let i = 0; i < 8; i++) {
-    const a = i / 8 * kernel.TAU + Math.PI / 8;
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * kernel.TAU + Math.PI / 12;
     if (Math.abs(((a - Math.PI / 2 + Math.PI * 3) % kernel.TAU) - Math.PI) < .4) continue; // 南門留空
     const geo = new T.PlaneGeometry(2.6, 6.4, 8, 12), pos = geo.attributes.position;
     for (let j = 0; j < pos.count; j++) {
@@ -435,15 +533,15 @@ function buildBossArena() {
   const key = new T.DirectionalLight(0xffe8c4, 1.15);                          // 天窗主光
   key.position.set(6, 34, 4); key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.left = key.shadow.camera.bottom = -34;
-  key.shadow.camera.right = key.shadow.camera.top = 34;
+  key.shadow.camera.left = key.shadow.camera.bottom = -40;
+  key.shadow.camera.right = key.shadow.camera.top = 40;
   key.shadow.camera.far = 80; key.shadow.bias = -.0006;
   g.add(key, key.target);
 
   /* 可推倒石柱 ×4（機關）：裂紋柱身，推向場心倒下砸 Boss */
   for (let i = 0; i < C.props.pillars; i++) {
     const a = i / C.props.pillars * kernel.TAU + Math.PI / 4 + .4;
-    const x = Math.cos(a) * 17, z = Math.sin(a) * 17;
+    const x = Math.cos(a) * 19, z = Math.sin(a) * 19;
     const base = grp(g, x, 0, z); base.rotation.y = -a - Math.PI / 2;          // 倒向場心
     add(base, RB(2.6, 1.1, 2.6, .16), m.stoneD, 0, .55, 0);
     const pivot = grp(base, 0, 1.1, 0);
@@ -521,6 +619,7 @@ export function register(context) {
   kernel.buildColossus = buildColossus;
   kernel.buildMinion = buildMinion;
   kernel.buildBossArena = buildBossArena;
+  kernel.buildThrowBolt = buildThrowBolt;
 }
 
 /** 本模組無頂層場景敘述，建模由 boss.js 在 init 時呼叫。 */

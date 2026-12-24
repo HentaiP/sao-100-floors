@@ -140,6 +140,53 @@ function buildNPCs(){
       "每一層都有它的聲音。47 層是風吹過花田的聲音，還有鐘聲，還有……使魔回來時主人的笑聲。",
       "你身上有故事的味道。等你從回憶之丘回來，講給我聽吧，我幫你寫進歌裡。",
     ]});
+  // ── 2026-12-23 人口填充（既有 figure 換裝，遠距降級見 npc-ai）──
+  // 南區花市攤主（蜜蜂花房旁）
+  addNPC({id:"mitsu",name:"蜜月",title:"蜜蜂花房",x:8.3,z:29.6,yaw:-2.4,action:"arrange",
+    look:{hair:0xc46a3c,style:"bob",ribbon:0xf2c94c,top:0xf6e8b8,top2:0xffffff,apron:true,
+      dress:true,skirt:0xd8a83c,skirtLen:.58,flare:.3,puff:true,eyes:"#7a4a1c",face:"smile",fringe:"sweep"},
+    lines:()=>[
+      "歡迎光臨蜜蜂花房！南門這邊的花蜜是蜜蜂自己選的，比北邊的甜喔。",
+      "守層 Boss？北邊巨大花森林深處那朵女王花……最近花粉毒霧濃得連蜜蜂都不敢往北飛。",
+      "要是有人能把毒霧驅散，我這攤的花蜜第一罐免費送他！",
+    ]});
+  // 南區挑花客人（晨露花攤南側攤位前，小範圍走動）
+  addNPC({id:"sora",name:"空太",title:"玩家",x:-8.4,z:29.2,yaw:.8,male:true,
+    look:{female:false,hair:0x4a5a3c,style:"short",top:0x8a9a6a,top2:0xf0e6d0,
+      bottom:0x5d4f3c,boots:0x4a3626,longSleeves:true,eyes:"#3c4a2e",scale:.98},
+    route:[[-8.4,29.2],[-5.5,33],[3,34.5],[7.5,31.5],[4,28],[-4,27.5]],
+    lines:()=>[
+      "我在挑花束……明天是我們公會成立一週年，想給會長一個驚喜。",
+      "弗洛莉亞的花不會謝，送人最適合了——雖然系統道具本來就不會謝啦，哈哈。",
+    ]});
+  // 池塘畫家（東北池畔）
+  addNPC({id:"ren",name:"蓮",title:"旅人畫家",x:30.5,z:-43.5,yaw:2.2,action:"read",
+    look:{hair:0x2e4a5e,style:"long",hat:"straw",ribbon:0x8ad4e8,top:0xd8e8f0,top2:0x4a7d9e,
+      dress:true,skirt:0x5d8aa8,skirtLen:.64,flare:.32,puff:true,eyes:"#2e5a6e",face:"kind",hairLen:.6},
+    lines:()=>[
+      "噓，別嚇到水面的倒影……我在畫池塘和巨大花森林的同框，畫了三天了。",
+      "北邊那朵女王花開花的時候，整片森林的花粉會像下雪一樣。美是美，毒也是真的毒。",
+      "等毒霧散了，我要把這幅畫掛在旅館大廳，讓所有人看看 47 層最美的樣子。",
+    ]});
+  // 丘頂巡禮者（回憶之丘平台邊）
+  addNPC({id:"towa",name:"永遠",title:"巡禮者",x:5.6,z:-79.2,yaw:-.6,action:"pray",
+    look:{hair:0xe8e2d4,style:"long",ribbon:0xc4a8f0,top:0xf4f0fa,top2:0x9a7fc9,bow:0xffc4dc,
+      dress:true,skirt:0xb8a8d8,skirtLen:.7,flare:.34,puff:true,stockings:0xffffff,boots:0x8a7aa8,
+      eyes:"#6a5a8a",face:"kind",hairLen:.7,skin:0xf8dcc8},
+    lines:()=>[
+      "我每週都上丘來替大家的使魔祈禱。靈魂之花開過的地方，風都是香的。",
+      "巨大花森林的女王……她守著的其實是整座丘的花粉吧。只是最近，她好像生氣了。",
+      "你要往北去的話，帶上花鈴和花泉的祝福。花蕊綻開的時候，不要猶豫。",
+    ]});
+  // 南門旅人（剛進城）
+  addNPC({id:"gaku",name:"岳",title:"旅人",x:-4.2,z:37.5,yaw:3.0,male:true,
+    look:{female:false,hair:0x33261a,style:"short",top:0x7a4a3c,top2:0xe8d8c4,vest:0x5d3a2c,
+      bottom:0x4a4038,boots:0x33261a,longSleeves:true,eyes:"#4a3226",scale:1.06},
+    route:[[-4.2,37.5],[-2,30],[2.5,24],[6,28],[2,35]],
+    lines:()=>[
+      "呼——總算到弗洛莉亞了。南門這條花街比傳說中還香。",
+      "聽說北邊競技場的繁花女王不好惹，衝擊環要跳著躲、花瓣旋風要看地面箭頭走位。祝你好運，旅人。",
+    ]});
   // 靈魂之花的羽龍（事件後登場）
   kernel.anim.dragon=kernel.makeDragon(0x7fc8c0,0xeaf6f0,0xf2c94c);
   kernel.anim.dragon.root.visible=false;kernel.scene.add(kernel.anim.dragon.root);

@@ -108,6 +108,22 @@ class SaveSchemaTests(unittest.TestCase):
         doc["floor015_world"] = "open"
         self.assertTrue(self.errors(doc))
 
+    def test_progression_resume(self):
+        # Same cases as the validate() test in save.test.mjs
+        ok = {"floor": 80, "scene": "camp", "safe_point": "fire"}
+        good = [ok, {"floor": 1, "scene": None, "safe_point": None}, {"floor": 100, "scene": "", "safe_point": None}, {**ok, "x_note": 1}]
+        bad = [
+            {**ok, "floor": 0}, {**ok, "floor": 101}, {**ok, "floor": 1.5}, {**ok, "floor": "80"},
+            {"scene": "camp", "safe_point": "fire"}, {"floor": 80, "safe_point": "fire"}, {"floor": 80, "scene": "camp"},
+            {**ok, "scene": 3}, {**ok, "safe_point": False}, None, "camp", [],
+        ]
+        for cases, valid in ((good, True), (bad, False)):
+            for resume in cases:
+                with self.subTest(resume=resume):
+                    doc = copy.deepcopy(V10_SAVE)
+                    doc["progression"]["resume"] = resume
+                    self.assertEqual(not self.errors(doc), valid)
+
 
 if __name__ == "__main__":
     unittest.main()

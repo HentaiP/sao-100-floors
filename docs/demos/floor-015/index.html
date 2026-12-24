@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23efa633' d='M12 1 21 12 12 23 3 12Z'/%3E%3Cpath fill='%23213648' d='M12 6 16 12 12 18 8 12Z'/%3E%3C/svg%3E" />
-  <title>第 15 層：潮汐鹽峽與懸索渡口（圓盤 3D 完整世界 · Ø8.6 km 視界）| SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層真實圓盤浮空層 3D 世界（實走圓盤 Ø640m / 遠景全層 Ø8.6 km）：串連布萊恩港主城、西崖海風市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、風車鹽田鎮、南東岬角大燈塔與南峽潮鐘環礁，內建 11 位 NPC、10 條任務、4 間 S19 共用商店、4 座解謎機關與 11 款 Blender PBR 專屬模型。" />
+  <title>第 15 層：潮汐鹽峽與懸索渡口（直徑 8.6 公里 3D 世界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 15 層 3D 世界：直徑 8.6 公里的圓盤全域可走，18 公尺潮汐每天淹沒峽谷兩次。53 個外圈地點、64 位居民、27 條任務、4 間共用商店與 4 座解謎機關。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="第 15 層：潮汐鹽峽與懸索渡口 — 完整 3D 可探索世界 | SAO 100 Floors" />
@@ -48,11 +48,11 @@
   <!-- Arrival Hero Overlay -->
   <div id="title-overlay">
     <div class="hero-box">
-      <div class="hero-tag">AINCRAD ACT II · FLOOR 15 · 圓盤實走 Ø640m / 全層視界 Ø8.6 km</div>
+      <div class="hero-tag">AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走</div>
       <h1 class="hero-title">第 15 層：潮汐鹽峽與懸索渡口</h1>
       <p class="hero-desc">
-        真實圓盤浮空層結構（實走圓盤直徑 640m / 遠景全層直徑 Ø8.6 km 與上方第 16 層天穹桁架）：串連布萊恩港主城、海風西崖市集、北西古閘遺跡、西南礁灣漁村、東岸索爾特崖、東台風車鹽田鎮、南東岬角大燈塔、南峽潮鐘環礁與沉潮海閘塔。<br>
-        內建 11 位駐守 NPC、10 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間 S19 共用買賣商店、11 款 Blender PBR 專屬模型與 18m 動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
+        整座直徑 8.6 公里的圓盤都走得到：白殼鹽灘峽谷切開東西兩岸，沿途是布萊恩港、索爾特崖、白殼階梯鹽場與錨石站鹽晶窟市，高地上散布牧場、風車坡、礦坑、墓園、要塞、燈塔與攻略組前進營，共 53 個外圈地點。<br>
+        64 位有名字的居民、27 條任務劇本（含 <code>@bruceko</code> 洛緹支線與 4 座共用解謎機關）、4 間共用買賣商店與 18 公尺動態潮汐，直通守層 Boss「斷潮重螯・克萊斯」！
       </p>
       <div class="cta-row">
         <button type="button" class="btn-primary" id="btn-enter-world">
@@ -109,6 +109,7 @@
       <div class="status-strip">
         <div class="zone-pill"><span class="zone-dot" id="hud-zone-dot"></span><span id="hud-zone-text">主城：索橋鎮・布萊恩港（+32m 安全圈）</span></div>
         <div class="surface-pill" id="hud-surface-text">地表：防滑玄武岩板 · μ=0.76 · 晴朗銳光</div>
+        <button type="button" class="quest-pill" id="hud-quest" data-action="journal" title="開啟任務日誌" hidden></button>
       </div>
     </div>
 

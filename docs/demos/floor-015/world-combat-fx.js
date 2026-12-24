@@ -438,7 +438,7 @@ export function createSwordSkillFx(scene) {
 }
 
 /* ============================================================================
- * 3 GOLDEN ARMORED TRAINING DUMMIES (Brinehold Training Grounds Terrace)
+ * 3 STRAW TRAINING DUMMIES (Brinehold Training Grounds Terrace)
  * ============================================================================ */
 export function createTrainingDummies(scene, mats, getWalkableHeight) {
   const root = new THREE.Group();
@@ -446,34 +446,20 @@ export function createTrainingDummies(scene, mats, getWalkableHeight) {
   scene.add(root);
 
   const goldArmorMat = new THREE.MeshStandardMaterial({
-    color: 0xe6be54,
-    roughness: 0.34,
-    metalness: 0.68,
+    color: 0xffffff,
+    roughness: 0.88,
+    metalness: 0.08,
+    side: THREE.DoubleSide,
     emissive: 0x000000,
     emissiveIntensity: 0
   });
   const ironStandMat = new THREE.MeshStandardMaterial({
-    color: 0x2f3842,
-    roughness: 0.56,
-    metalness: 0.72
+    color: 0x55524c,
+    roughness: 0.86,
+    metalness: 0.12
   });
-  const woodPostMat = mats?.wood || new THREE.MeshStandardMaterial({ color: 0x6b4f38, roughness: 0.85 });
 
-  // Ground training pad border posts batched into 1 InstancedMesh (5 DC -> 1 DC!)
-  const fencePositions = [
-    [-133.5, -6.5], [-133.5, 0], [-133.5, 6.5], [-126.2, -6.8], [-126.2, 6.8]
-  ];
-  const postGeo = new THREE.CylinderGeometry(0.14, 0.16, 1.35, 8);
-  const postIm = new THREE.InstancedMesh(postGeo, woodPostMat, fencePositions.length);
-  const _dm = new THREE.Matrix4();
-  fencePositions.forEach(([fx, fz], idx) => {
-    _dm.makeTranslation(fx, getWalkableHeight(fx, fz) + 0.65, fz);
-    postIm.setMatrixAt(idx, _dm);
-  });
-  postIm.instanceMatrix.needsUpdate = true;
-  postIm.receiveShadow = true;
-  root.add(postIm);
-
+  const _dm = new THREE.Matrix4(); // 場邊的石座、武器架與旗幟由 disc 的 s_training 提供
   const dummySpecs = [
     { id: 'dummy_0', name: '訓練木人・甲', x: -128.5, z: -4.2, armored: false, rotY: Math.PI * 0.42 },
     { id: 'dummy_1', name: '訓練木人・乙（重裝）', x: -131.0, z: 0.0, armored: true, rotY: Math.PI * 0.5 },
@@ -509,13 +495,23 @@ export function createTrainingDummies(scene, mats, getWalkableHeight) {
     geo.dispose();
     return g;
   };
+  // Straw-stuffed sacking lashed to a timber cross, with a battered breastplate
+  const at = (x, y, z, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(
+    new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(sx, sy, sz));
+  const SACK = 0x7d6b4d, TIMBER = 0x4a3a2b, IRON = 0x4d4a45, ROPE = 0x5d4e38;
+  const sack = new THREE.LatheGeometry([[0.10, 0], [0.21, 0.05], [0.265, 0.20], [0.25, 0.36], [0.285, 0.55], [0.27, 0.70], [0.16, 0.80], [0.07, 0.84]].map(([r, y]) => new THREE.Vector2(r, y)), 14);
+  const plate = new THREE.CylinderGeometry(0.315, 0.285, 0.46, 12, 3, true, -Math.PI * 0.36, Math.PI * 0.72);
   const sharedDummyGeo = BufferGeometryUtils.mergeGeometries([
-    bakePart(new THREE.CylinderGeometry(0.08, 0.10, 1.68, 8), new THREE.Matrix4().makeTranslation(0, 0.84, 0), 0x6b4f38),
-    bakePart(new THREE.CylinderGeometry(0.28, 0.23, 0.78, 10), new THREE.Matrix4().makeTranslation(0, 1.02, 0), 0xe6be54),
-    bakePart(new THREE.BoxGeometry(0.76, 0.18, 0.24), new THREE.Matrix4().makeTranslation(0, 1.32, 0), 0xe6be54),
-    bakePart(new THREE.CylinderGeometry(0.17, 0.16, 0.34, 10), new THREE.Matrix4().makeTranslation(0, 1.62, 0), 0xe6be54),
-    bakePart(new THREE.BoxGeometry(0.44, 0.52, 0.09), new THREE.Matrix4().makeTranslation(0, 1.04, 0.24), 0xe6be54),
-    bakePart(new THREE.TorusGeometry(0.29, 0.04, 6, 12), new THREE.Matrix4().compose(new THREE.Vector3(0, 0.72, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0)), new THREE.Vector3(1, 1, 1)), 0x2f3842)
+    bakePart(new THREE.CylinderGeometry(0.07, 0.095, 1.74, 9), at(0, 0.87, 0), TIMBER),
+    bakePart(new THREE.CylinderGeometry(0.055, 0.065, 1.16, 8), at(0, 1.34, 0, 0, Math.PI / 2 + 0.03), TIMBER),
+    bakePart(sack, at(0, 0.62, 0), SACK),
+    bakePart(new THREE.CylinderGeometry(0.105, 0.085, 0.30, 9), at(-0.36, 1.35, 0, 0, Math.PI / 2 + 0.03), SACK),
+    bakePart(new THREE.CylinderGeometry(0.085, 0.105, 0.30, 9), at(0.36, 1.33, 0, 0, Math.PI / 2 + 0.03), SACK),
+    bakePart(new THREE.SphereGeometry(0.165, 12, 9), at(0, 1.66, 0, 0, 0.08, 1, 1.18, 1), SACK),
+    bakePart(new THREE.TorusGeometry(0.105, 0.022, 5, 12), at(0, 1.49, 0, Math.PI / 2), ROPE),
+    bakePart(new THREE.TorusGeometry(0.262, 0.022, 5, 16), at(0, 0.84, 0, Math.PI / 2), ROPE),
+    bakePart(new THREE.TorusGeometry(0.262, 0.022, 5, 16), at(0, 0.89, 0, Math.PI / 2 + 0.05), ROPE),
+    bakePart(plate, at(0, 1.16, 0.005), IRON)
   ], false);
 
   const dummies = dummySpecs.map((sp) => {

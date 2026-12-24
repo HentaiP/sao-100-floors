@@ -253,6 +253,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         uVignette.value = 0.34;
       }
     },
+    target: surface, // the scene is drawn here, so its shaders are built against this target
     setSize() {
       syncTargets();
     },

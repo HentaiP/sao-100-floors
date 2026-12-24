@@ -10,6 +10,37 @@ let kernel;
 let AC;
 
 
+
+/* 共用音效（shared/audio/sfx-player.js＋第 1 層 global OGG，CC BY-SA 4.0）：
+   戰鬥/UI/腳步/鍛造換共用包；roar/howl/dragon/breath/風聲環境特色與 TTS 保留自製。
+   未載入或載入失敗時 play() 回 false，照原程序化合成 fallback。 */
+const SHARED_SFX_MAP_055 = {
+  swing: "combat-slash-steel.ogg", swing2: "combat-thrust-rapier.ogg",
+  swingE: "combat-attack-tell.ogg", hit: "combat-hit.ogg", crit: "combat-guard-break.ogg",
+  shatter: "sys-polygon-shatter.ogg", hurt: "combat-impact-blunt.ogg",
+  alert: "ui-action-denied.ogg", slam: "../boss_slam.ogg", sting: "combat-attack-tell.ogg",
+  chime: "quest-update.ogg", gate: "world-door-open.ogg", teleport: "sys-teleport-gate.ogg",
+  heal: "gather-complete.ogg",
+  step: ["footstep-snow-ice-01.ogg","footstep-snow-ice-02.ogg","footstep-snow-ice-03.ogg"],
+  jump: "../jump_whoosh.ogg", dummy: "combat-impact-blunt.ogg",
+  anvil: "craft-anvil-strike.ogg", iceCrack: "item-crystal-shatter.ogg",
+};
+let sharedSfx55 = null;
+function initSharedSfx55() {
+  if (sharedSfx55) return;
+  import("../../../../shared/audio/sfx-player.js").then(({ createSharedSfx }) => {
+    sharedSfx55 = createSharedSfx({
+      map: SHARED_SFX_MAP_055,
+      getContext: () => AC,
+      getDestination: () => (AC ? AC.destination : null),
+      isEnabled: () => kernel.soundOn,
+      getVolume: () => (kernel.AudioSys ? kernel.AudioSys.volume : 1),
+    });
+    kernel.sharedSfx = sharedSfx55;
+    sharedSfx55.preload();
+  }).catch(() => { /* 載入失敗：全程程序化 fallback */ });
+}
+
 function initAudio(){
   if(AC){if(AC.state==="suspended")AC.resume();return}
   try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){return}
@@ -21,6 +52,7 @@ function initAudio(){
   src.connect(f);f.connect(kernel.windGain);kernel.windGain.connect(AC.destination);src.start();
   var lfo=AC.createOscillator(),lg=AC.createGain();
   lfo.frequency.value=0.07;lg.gain.value=190;lfo.connect(lg);lg.connect(f.frequency);lfo.start();
+  initSharedSfx55();
   if(kernel.AudioSys)kernel.AudioSys.unlock(AC,null);
 }
 
@@ -48,13 +80,18 @@ function noiseHit(dur,freq,vol,type,delay){
 
 function sfx(name,opt){ /* opt.pitch：打鐵連擊音高倍率 */
   if(!AC||!kernel.soundOn)return;
-  if(name==="swing"){if(kernel.AudioSys)kernel.AudioSys.grunt("attack");noiseHit(0.16,2600,0.16,"bandpass");tone(1400,0.14,"sine",0.045,420);}
+  if(name==="swing"&&kernel.AudioSys)kernel.AudioSys.grunt("attack");
+  if(name==="hurt"&&kernel.AudioSys)kernel.AudioSys.grunt("hurt");
+  if(name==="chime"&&kernel.AudioSys)kernel.AudioSys.jingle();
+  if(name==="jump"&&kernel.AudioSys)kernel.AudioSys.grunt("jump");
+  if(sharedSfx55&&sharedSfx55.play(name,{pitch:(opt&&opt.pitch)||1}))return;
+  if(name==="swing"){noiseHit(0.16,2600,0.16,"bandpass");tone(1400,0.14,"sine",0.045,420);}
   else if(name==="swing2"){noiseHit(0.18,1900,0.18,"bandpass");tone(900,0.16,"sine",0.05,300);}
   else if(name==="hit"){noiseHit(0.12,3400,0.24,"highpass");tone(2100,0.3,"triangle",0.1,1500);tone(3150,0.22,"sine",0.06,2400);}
   else if(name==="crit"){kernel.sfx("hit");tone(4200,0.5,"sine",0.1,3200);tone(5600,0.4,"sine",0.06,4400,0.03);}
   else if(name==="shatter"){for(var i=0;i<9;i++)tone(kernel.rr(2400,6200),0.5,"sine",0.055,kernel.rr(1200,2400),i*0.035);
     noiseHit(0.4,5200,0.14,"highpass");}
-  else if(name==="hurt"){if(kernel.AudioSys)kernel.AudioSys.grunt("hurt");tone(160,0.22,"sawtooth",0.1,80);noiseHit(0.14,500,0.16,"lowpass");}
+  else if(name==="hurt"){tone(160,0.22,"sawtooth",0.1,80);noiseHit(0.14,500,0.16,"lowpass");}
   else if(name==="alert")tone(880,0.14,"triangle",0.07,880);
   else if(name==="roar"){tone(92,0.8,"sawtooth",0.13,58);tone(138,0.7,"square",0.05,74);noiseHit(0.7,300,0.12,"lowpass");}
   else if(name==="howl"){tone(420,0.9,"sine",0.09,760);tone(760,0.7,"sine",0.07,520,0.55);}
@@ -64,14 +101,14 @@ function sfx(name,opt){ /* opt.pitch：打鐵連擊音高倍率 */
   else if(name==="slam"){tone(58,0.5,"sine",0.24,34);noiseHit(0.4,220,0.2,"lowpass");}
   else if(name==="sting")noiseHit(0.14,3200,0.12,"bandpass");
   else if(name==="swingE")noiseHit(0.16,1200,0.1,"bandpass");
-  else if(name==="chime"){if(kernel.AudioSys)kernel.AudioSys.jingle();tone(1568,0.7,"sine",0.09);tone(2093,0.8,"sine",0.07,null,0.07);tone(2637,0.9,"sine",0.05,null,0.14);}
+  else if(name==="chime"){tone(1568,0.7,"sine",0.09);tone(2093,0.8,"sine",0.07,null,0.07);tone(2637,0.9,"sine",0.05,null,0.14);}
   else if(name==="gate"){tone(52,1.4,"sawtooth",0.07,40);noiseHit(1.2,180,0.1,"lowpass");
     for(var j=0;j<6;j++)noiseHit(0.08,900,0.06,"bandpass",j*0.2);}
   else if(name==="teleport"){for(var k=0;k<12;k++)tone(600+k*260,0.7,"sine",0.06,1200+k*420,k*0.06);
     noiseHit(1.4,3000,0.08,"highpass",0.1);}
   else if(name==="heal"){tone(1046,0.6,"sine",0.08);tone(1568,0.8,"sine",0.07,null,0.09);}
   else if(name==="step")noiseHit(0.07,300+Math.random()*160,0.05,"lowpass");
-  else if(name==="jump"){noiseHit(0.14,700,0.08,"bandpass");if(kernel.AudioSys)kernel.AudioSys.grunt("jump");}
+  else if(name==="jump"){noiseHit(0.14,700,0.08,"bandpass");}
   else if(name==="dummy"){noiseHit(0.1,700,0.16,"bandpass");tone(190,0.16,"triangle",0.08,120);}
   else if(name==="anvil"){var pf=(opt&&opt.pitch)||1; /* 鐵砧金屬音，連擊越高音越高 */
     noiseHit(0.09,3400*pf,0.2,"bandpass");tone(1560*pf,0.42,"sine",0.1,1420*pf);

@@ -1,6 +1,6 @@
 // 戰鬥 HUD（FR-12，sd-api §3 轉接層）。沿用試做的版面與更新方式：值沒變就不碰 DOM。
 // 共用 HUD 上線後替換這個檔。目前直接讀規則實例 g 的狀態（試做的寫法），沒有另做快照。
-import * as C from '../rules/combat.mjs';
+import * as C from '../boss/rules/combat.mjs';
 const { CFG } = C, { min, max, ceil } = Math, clamp = (x, a = 0, b = 1) => min(b, max(a, x));
 const $ = s => document.querySelector(s);
 const put = (el, k, v) => { el._c ??= {}; if (el._c[k] === v) return false; el._c[k] = v; return true; };

@@ -50,6 +50,7 @@ import * as m36 from './systems/loop.js';
 import * as m37 from './world/assemble.js';
 import * as m38 from './characters/boss-flora.js';
 import * as m39 from './systems/boss.js';
+import * as mBossCine from './systems/boss-cinematic.js';
 import * as m40 from './utils/expansion-logic.js';
 import * as m41 from './world/interiors.js';
 import * as m42 from './world/expansion-props.js';
@@ -78,6 +79,7 @@ addEventListener('error', e => {
 // 共用模組（LINK START 登入、SAO VFX）先載入，失敗不擋場景。
 loadSharedModules(kernel, { floorNumber: 47, floorTitle: '回憶之丘與繁花之城' });
 
+modules.splice(modules.indexOf(m39), 0, mBossCine); // Boss 進場/擊殺演出（47）
 // 兩階段組裝：先註冊全部函數（等同原閉包函數提升），再依序初始化。
 for (const m of modules) m.register(kernel);
 for (const m of modules) await m.init(kernel);

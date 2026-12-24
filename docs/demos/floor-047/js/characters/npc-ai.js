@@ -38,6 +38,20 @@ function updateNPCs(t,dt){
   }
   for(const n of kernel.npcs){
     const dp=Math.hypot(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
+    // 遠距降級（2026-12-23 人口填充效能）：>48m 隱藏+跳過姿勢、30-48m 關投影
+    if(n.id!=="rei"&&!n.talking){
+      if(dp>48){
+        if(n.ch.root.visible){n.ch.root.visible=false;
+          if(n.label)n.label.style.display="none";
+          if(n.bubbleEl)n.bubbleEl.style.display="none";}
+        continue;
+      }
+      if(!n.ch.root.visible)n.ch.root.visible=true;
+      const shadow=dp<30;
+      if(n._shadowOn!==shadow){n._shadowOn=shadow;
+        if(!n._meshes){n._meshes=[];n.ch.root.traverse(m=>{if(m.isMesh)n._meshes.push(m)})}
+        for(const m of n._meshes)m.castShadow=shadow;}
+    }
     let action=n.action,lookYaw=0,lookPitch=0,crouch=0,lifeAction;
     n.greeted=Math.max(0,(n.greeted||0)-dt);
     n.waveT=Math.max(0,(n.waveT||0)-dt);

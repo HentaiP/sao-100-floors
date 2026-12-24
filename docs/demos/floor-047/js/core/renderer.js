@@ -37,7 +37,7 @@ kernel.renderer.shadowMap.autoUpdate=false;
  kernel.renderer.shadowMap.type=kernel.THREE.PCFShadowMap;
 
 kernel.renderer.toneMapping=kernel.THREE.ACESFilmicToneMapping;
- kernel.renderer.toneMappingExposure=1.10; // Gemini exposure
+ kernel.renderer.toneMappingExposure=1.02; // 2026-12-23 曝光回收（sky-preset 同步）
 
 kernel.renderer.outputColorSpace=kernel.THREE.SRGBColorSpace;
 
@@ -45,7 +45,7 @@ kernel.$("gl").appendChild(kernel.renderer.domElement);
 
 kernel.scene = new kernel.THREE.Scene();
 
-kernel.scene.fog=new kernel.THREE.Fog(0xd8ecff,60,220); // Gemini 霧
+kernel.scene.fog=new kernel.THREE.Fog(0xdccfe8,88,305); // 粉紫霧（sky-preset 同步）
 
 kernel.camera = new kernel.THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,900);
 

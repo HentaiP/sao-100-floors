@@ -77,3 +77,40 @@
 body.bossfight #bGuard,body.bossfight #bDodge{display:flex}
 #bGuard{right:158px;bottom:96px;width:56px;height:56px;border-color:rgba(127,212,232,.7);color:#bdf0fa}
 #bDodge{right:166px;bottom:26px;width:56px;height:56px;border-color:rgba(255,214,150,.7);color:#ffe2c2}
+
+/* Boss 演出：黑邊＋介紹視窗＋跳過鈕（boss-cinematic.js） */
+#bossCineBars{position:fixed;inset:0;z-index:15;pointer-events:none}
+#bossCineBars i{position:absolute;left:0;right:0;height:0;background:#04070c;transition:height .6s ease}
+#bossCineBars i.top{top:0}#bossCineBars i.bot{bottom:0}
+#bossCineBars.on i{height:7vh}
+#bossIntroCard{position:fixed;z-index:16;left:50%;bottom:11vh;transform:translateX(-50%) translateY(18px);
+  width:min(560px,88vw);text-align:center;opacity:0;pointer-events:none;
+  transition:opacity .45s,transform .45s;padding:18px 26px 16px;color:#eaf2f8;
+  background:linear-gradient(180deg,rgba(10,20,32,.78),rgba(8,14,24,.88));
+  border:1px solid rgba(216,164,92,.7);border-radius:14px;box-shadow:0 18px 60px rgba(0,0,0,.7)}
+#bossIntroCard.on{opacity:1;transform:translateX(-50%)}
+#bossIntroCard .ic-kicker{font:600 10px "Noto Sans TC",sans-serif;letter-spacing:.55em;color:#9fd4e8}
+#bossIntroCard .ic-name{font:900 clamp(26px,4.6vw,40px) "Noto Sans TC","PingFang TC",sans-serif;
+  letter-spacing:.14em;color:#ffe9c4;margin:6px 0 2px;text-shadow:0 3px 18px rgba(0,0,0,.9),0 0 34px rgba(255,166,62,.5)}
+#bossIntroCard .ic-title{font:700 11px "Noto Sans TC",sans-serif;letter-spacing:.4em;color:#d8c9a8}
+#bossIntroCard .ic-threat{font:500 14px "Noto Sans TC",sans-serif;color:#f0e2c8;margin:10px 0 12px;line-height:1.7}
+#bossIntroCard .ic-segs{display:flex;gap:4px}
+#bossIntroCard .ic-segs i{flex:1;height:11px;background:rgba(8,16,24,.72);border:1px solid rgba(255,214,150,.55);
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);position:relative;overflow:hidden}
+#bossIntroCard .ic-segs i b{position:absolute;inset:0;transform-origin:left center;transform:scaleX(0);
+  background:linear-gradient(180deg,#ffd98a,#e8862e 45%,#9e4a12)}
+#bossIntroCard .ic-hp{margin-top:6px;font:700 11px "Noto Sans TC",sans-serif;letter-spacing:.3em;color:#ffd98a}
+#bossCineSkip{position:fixed;z-index:17;right:22px;bottom:calc(9vh + env(safe-area-inset-bottom,0px));
+  appearance:none;cursor:pointer;padding:9px 20px;border-radius:999px;opacity:0;pointer-events:none;
+  transition:opacity .35s;border:1px solid rgba(216,164,92,.8);background:rgba(20,14,6,.72);
+  color:#ffe9c4;font:800 13px "Noto Sans TC",sans-serif;letter-spacing:.2em}
+#bossCineSkip.on{opacity:1;pointer-events:auto}
+#bossCineSkip:hover{background:rgba(120,78,24,.85)}
+body.bosscine #bossBar{opacity:0!important}
+/* 結算視窗登場特效：彈入＋金光掃過 */
+#bossResult.on{animation:bossResultIn .55s cubic-bezier(.2,1.4,.4,1)}
+#bossResult.on::after{content:"";position:absolute;inset:0;border-radius:14px;pointer-events:none;
+  background:linear-gradient(115deg,transparent 30%,rgba(255,233,196,.28) 50%,transparent 70%);
+  background-size:250% 100%;animation:bossResultShine 1.4s ease .15s both}
+@keyframes bossResultIn{from{transform:translate(-50%,-50%) scale(.88);opacity:0}}
+@keyframes bossResultShine{from{background-position:120% 0}to{background-position:-60% 0}}

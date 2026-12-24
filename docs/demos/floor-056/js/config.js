@@ -39,7 +39,7 @@ kernel.SNAKE = {x:-84,z:5};
    競技場放在地圖外獨立空間（傳送進出），floorY 高於地形邊緣高度，
    玩家腳下支撐面以 supportCircle 為準；半徑 24m = 直徑 48m（boss.md 規範）。 */
 kernel.BOSS56 = {
-  arena: {x:0, z:-320, floorY:60, radius:30},
+  arena: {x:0, z:-320, floorY:60, radius:34},   // 2026-12-23 擴大（原 30）：機關/邊界全依 radius 相對定位
   gate: {x:-30, z:-123.5},              // 迷宮塔南門封印門互動點
   village: {x:-15.5, z:3.2},            // 死亡/離開重生點（帕尼村廣場）
   maxHp: 4200, bars: 7,                 // 7 血條概念縮放：UI 分段顯示
@@ -55,6 +55,7 @@ kernel.BOSS56 = {
     slam:   {telegraph:.95, strike:.34, recover:1.1, radius:6.2, waveSpeed:11.5, waveMax:14, dmg:18, cd:4.2, coreExpose:3.6},
     summon: {telegraph:.8,  strike:.3,  recover:1.2, maxMinions:3, cd:17},
     combo:  {telegraph:.72, strike:.3,  recover:.55, hits:3, radius:6.6, dmg:15, cd:9, coreExpose:4.6},
+    throw:  {telegraph:.9,  strike:.5,  recover:1.0, minRange:9, range:27, dmg:14, cd:7.5, speed:25, radius:1.7}, // P2 門閂投擲（預警線→投擲→飛回）
   },
   minion: {hp:320, dmg:8, speed:3.4, telegraph:.7, range:2.6},
   guard: {parryWindow:.18, guardMul:.25, staminaCost:22},
@@ -62,8 +63,8 @@ kernel.BOSS56 = {
   hitstop: {hit:.055, heavy:.075, parry:.065, weak:.085},  // 45–65ms 基準，弱點略長
   props: {                              // 可控機關（戰術作用見 boss.js）
     pillars: 4, pillarDmg: 520, pillarStagger: 3.2,   // 推倒石柱砸 Boss：大傷+硬直露核
-    braziers: 4, brazierDmgBonus: .10,                // 每座點燃火盆：對 Boss 傷害 +10%
-    chandeliers: 2, chandelierDmg: 380, chandelierStagger: 2.2, chandelierCd: 14,
+    braziers: 4, brazierDmgBonus: .10, brazierDur: 25,   // 火盆限時增益（秒），熄滅可重點                // 每座點燃火盆：對 Boss 傷害 +10%
+    chandeliers: 2, chandelierDmg: 380, chandelierStagger: 2.2, chandelierCd: 14, chandelierOnce: true, // 吊燈一次性（本場不升回）
     crates: 2, crateHeal: 42,                         // 補給箱：每場各一次回血
   },
   laName: "門閂大劍・守望者",

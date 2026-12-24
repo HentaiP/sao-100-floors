@@ -23,6 +23,7 @@ export const NOT_MOUNTED = {
   'sword-trail': '會畫 3D（劍光）',
   'town-life': '會畫 3D（城鎮人群）',
   water: '會畫 3D（水面材質）',
+  'ground-warn': '會畫 3D（地面攻擊預警）',
   'group-photo': '會畫 3D（合照：同伴進場、鏡頭推近）',
   'fps-meter': '測試用的幀率顯示，要樓層在自己的畫面迴圈裡每一幀呼叫，由樓層決定要不要載入',
   'status-hud': '狀態顯示（血條、怪物名牌、傷害數字等）要樓層提供戰鬥和怪物的資料，由樓層決定要不要載入',

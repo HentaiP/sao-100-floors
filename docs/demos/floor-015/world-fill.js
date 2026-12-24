@@ -11,6 +11,8 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, SALT_PILLARS } from './world-gorge.js';
+import { dressAsGorgeRock } from './world-scene.js';
 
 const PROPS_BASE = './models/props/';
 const _propCache = new Map();
@@ -288,64 +290,66 @@ function buildTinyVillagerMesh(coatHex, trimHex, hairHex, hat = false) {
   return g;
 }
 
-/** Canonical POI + Road list exported for BOTH minimap radar and World Map SVG */
+const deckLine = (id) => DECKS.find((d) => d.id === id).pts.map(([x, , z]) => [x, z]);
+
+/**
+ * Roads for BOTH the minimap radar and the World Map. Decks and tracks are the collision / terrain data
+ * themselves, so the drawn lines always match where the player can walk. `kind` picks the line style.
+ */
 export const MAP_ROADS = [
-  // West town loop
-  [[-108, 0], [-94, -22], [-66, -34]],
-  [[-108, 0], [-86, 14.5], [-74, 36]],
-  [[-108, 0], [-58, 0]],
-  // Switchback Ramp A (West cliff -> Crustflat)
-  [[-66, -34], [-32, -24]],
-  // Central ancient fjord causeway
-  [[0, -148], [-4, -95], [3, -45], [0, 0], [-4, 48], [2, 108]],
-  // Quench-Vault spur
-  [[-14, 54], [-50, 56]],
-  // Main Cableway span (116m coordinate span)
-  [[-58, 0], [58, 0]],
-  // East Saltledge village roads (X58..92, Z-22..24)
-  [[58, 0], [68, 2], [72, -16], [72, -34]],
-  [[68, 2], [86, 2], [86, -12]],
-  [[68, 2], [68, 22], [58, 32]],
-  // Switchback Ramp B (East Saltledge -> Crustflat)
-  [[58, 32], [32, 42]],
-  // East Cliffline Boardwalk (Z-34 -> Z-114)
-  [[72, -34], [72, -64], [72, -92], [72, -116], [44, -124]],
-  // East Outer Ridge path (X90)
-  [[88, -19], [92, -52], [88, -86], [72, -116]],
-  // Switchback Ramp C (Anchorpost -> Labyrinth)
-  [[36, -124], [8, -148], [0, -165]],
-  // Fen spur boardwalk (grounded flat across Brine-Mist Fen marsh, never overhanging south cliff!)
-  [[-84, 82], [-96, 102]]
+  // Western town loop
+  { kind: 'street', pts: [[-108, 0], [-94, -22], [-66, -34]] },
+  { kind: 'street', pts: [[-108, 0], [-86, 14.5], [-74, 36]] },
+  { kind: 'street', pts: [[-108, 0], [-80, -4]] },
+  // Eastern village
+  { kind: 'street', pts: [[76, 2], [86, 2], [86, -12]] },
+  { kind: 'street', pts: [[76, 2], [68, 22], [58, 32]] },
+  { kind: 'street', pts: [[76, 2], [72, -16], [60, -34]] },
+  // Loess cart tracks on the cliff tops
+  ...CART_TRACKS.map(([ax, az, bx, bz]) => ({ kind: 'track', pts: [[ax, az], [bx, bz]] })),
+  // Stone stairs
+  { kind: 'stairs', pts: [[-66, -34], [-32, -24]] },
+  { kind: 'stairs', pts: [[58, 32], [32, 42]] },
+  { kind: 'stairs', pts: [[-40, -118], [-52, -118]] },
+  // Low-tide causeway and the spur to the quench vault
+  { kind: 'causeway', pts: CAUSEWAY },
+  { kind: 'causeway', pts: [[-9, 60], [-34, 57], [-50, 56]] },
+  // Boardwalks, trestle bridge and jetties
+  { kind: 'deck', pts: [[-32, -24], ...deckLine('west_boardwalk')] },
+  { kind: 'deck', pts: deckLine('east_boardwalk') },
+  { kind: 'deck', pts: [...deckLine('east_trestle'), [46, -115]] },
+  // Wall walk across the sea gate
+  { kind: 'street', pts: [[46, -118], ...deckLine('gate_walk')] },
+  ...['west_jetty', 'east_jetty', 'fore_jetty', 'north_jetty'].map((id) => ({ kind: 'deck', pts: deckLine(id) })),
+  // Ferry
+  { kind: 'cable', pts: [[-58, 0], [58, 0]] },
+  // Fen spur boardwalk
+  { kind: 'deck', pts: [[-84, 82], [-96, 102]] }
 ];
 
 export const MAP_POIS = {
-  shrines: [
-    { id: 'north', x: -44, z: -78, dir: 1, label: '北避潮石龕' },
-    { id: 'central', x: -45, z: 6, dir: 1, label: '中避潮石龕' },
-    { id: 'south', x: -44, z: 92, dir: 1, label: '南避潮石龕' },
-    { id: 'east4', x: 45, z: -48, dir: -1, label: '東4避潮石龕' }
-  ],
+  shrines: NICHES.map((n) => ({ id: n.id, x: n.x, z: n.z, dir: n.dir, label: n.label })),
   chests: [
     { id: 'chest_village', x: 76, z: -18, name: '鹽市後巷補給箱', col: 320, mat: 'salt_shell_shard', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
-    { id: 'chest_boardwalk', x: 74.5, z: -56, name: '棧道轉角鐵箱', col: 420, mat: 'osprey_tendon', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
+    { id: 'chest_boardwalk', x: 61, z: -40.5, name: '棧橋頭轉角鐵箱', col: 420, mat: 'osprey_tendon', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
     { id: 'chest_east_north', x: 92, z: -84, name: '斷崖北端鹽蝕寶箱', col: 500, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 1 },
     { id: 'chest_south_niche', x: -62, z: 86, name: '鹽沼岸邊遺箱', col: 360, mat: 'fen_leather', matQty: 2, item: 'item-f015-smoked-fjord-fillet', itemQty: 2 },
     { id: 'chest_north_ruin', x: -68, z: -86, name: '舊潮閘殘跡暗箱', col: 540, mat: 'weathered_steel_ore', matQty: 2, item: 'item-f015-salt-bath-oil', itemQty: 2 },
-    { id: 'chest_boss_front', x: 14, z: -146, name: '海閘前哨補給箱', col: 460, mat: 'sluice_gear_core', matQty: 1, item: 'item-f015-smoked-fjord-fillet', itemQty: 3 }
+    { id: 'chest_boss_front', x: 17, z: -159.5, name: '海閘前哨補給箱', col: 460, mat: 'sluice_gear_core', matQty: 1, item: 'item-f015-smoked-fjord-fillet', itemQty: 3 }
   ],
   nodes: [
     // Low-tide sunken iron (DIRECTLY advances Klaus's quest 沉鐵淬火 0->3!)
     { id: 'sunken_iron_1', x: -18, z: -26, kind: 'sunken_iron', label: '潮蝕沉鐵（退潮露出）', lowTideOnly: true },
-    { id: 'sunken_iron_2', x: 16, z: -44, kind: 'sunken_iron', label: '潮蝕沉鐵（退潮露出）', lowTideOnly: true },
+    { id: 'sunken_iron_2', x: 42, z: -60, kind: 'sunken_iron', label: '潮蝕沉鐵（退潮露出）', lowTideOnly: true },
     { id: 'sunken_iron_3', x: -14, z: 34, kind: 'sunken_iron', label: '潮蝕沉鐵（退潮露出）', lowTideOnly: true },
     // Salt crystals / shells / herbs across boardwalk, village, shrines & fen
     { id: 'node_salt_v1', x: 82, z: -15, kind: 'salt', label: '粗鹽結晶簇' },
     { id: 'node_salt_v2', x: 64, z: 18, kind: 'shell', label: '峽灣厚殼貝' },
     { id: 'node_bw_1', x: 75.5, z: -38, kind: 'salt', label: '崖風鹽晶' },
-    { id: 'node_bw_2', x: 88, z: -52, kind: 'iron_ore', label: '風蝕鐵礦晶' },
+    { id: 'node_bw_2', x: 88, z: -42, kind: 'iron_ore', label: '風蝕鐵礦晶' },
     { id: 'node_bw_3', x: 75.5, z: -76, kind: 'shell', label: '高崖海貝堆' },
     { id: 'node_bw_4', x: 89, z: -88, kind: 'salt', label: '霜白鹽晶簇' },
-    { id: 'node_niche_n', x: -35, z: -78, kind: 'iron_ore', label: '石龕旁鐵鹽礦' },
+    { id: 'node_niche_n', x: -34, z: -124, kind: 'iron_ore', label: '石龕旁鐵鹽礦' },
     { id: 'node_niche_s', x: -35, z: 92, kind: 'shell', label: '南龕潮間貝群' },
     { id: 'node_fen_herb', x: -88, z: 88, kind: 'herb', label: '鹹霧驅寒藥草' },
     { id: 'node_fen_herb2', x: -102, z: 98, kind: 'herb', label: '海沼苦鹽草' }
@@ -355,7 +359,7 @@ export const MAP_POIS = {
     { id: 'story_n_cage', x: -64, z: -96, kind: 'cable_cage_old', title: '斷裂的舊吊籠', text: '第一代懸索測試的殘骸。斷口整齊得不像是生鏽斷裂，倒像是強風中急剎扯斷了主索。' },
     { id: 'story_n_cart', x: 96, z: -70, kind: 'salt_cart', title: '翻覆的運鹽車', text: '輪軸還卡著白色結晶鹽塊，車板上留著匆忙逃避怒潮時抓出的指痕，旁邊散落幾隻空鹽袋。' },
     { id: 'story_s_shelter', x: 82, z: 54, kind: 'salt_miner_shelter', title: '廢棄鹽工棚', text: '棚頂還掛著褪色的紅布條——當年鹽工在這裡避過驟雨，牆上炭筆寫著：「鐘響兩聲就別下鹽灘」。' },
-    { id: 'story_s_rib', x: -62, z: 68, kind: 'shipwreck', title: '沉船肋骨', text: '扭曲的松木船骨半埋進鹹泥裡，船底沾滿早已乾裂的白殼鹽霜。沒有人記得哪條船曾駛進過這座內陸峽灣。' },
+    { id: 'story_s_rib', x: -44, z: 70, kind: 'shipwreck', title: '沉船肋骨', text: '扭曲的松木船骨半埋進鹹泥裡，船底沾滿早已乾裂的白殼鹽霜。沒有人記得哪條船曾駛進過這座內陸峽灣。' },
     { id: 'story_s_sluice', x: 76, z: 72, kind: 'old_sluice_gate', title: '南岬舊洩水閘', text: '早已堵塞的副洩水閘，閘輪覆滿海苔與鹽晶，據老鹽婦說這是封測時期留下的舊排水道。' }
   ],
   facilities: [
@@ -363,8 +367,8 @@ export const MAP_POIS = {
     { id: 'fac_rest', x: 64.5, z: -18.5, kind: 'rest', label: '鹽工休息棚（回復/存檔）' },
     { id: 'fac_repair', x: 75, z: -2, kind: 'repair', label: '修理補給台' },
     { id: 'fac_ferry', x: 62.5, z: -9.5, kind: 'ferry', label: '東岸渡口候船棚' },
-    { id: 'lookout_mid', x: 0, z: -68, kind: 'lookout', label: '峽谷中段觀測樁' },
-    { id: 'lookout_bw', x: 75.5, z: -64, kind: 'lookout', label: '斷崖棧道中段觀景台' },
+    { id: 'lookout_mid', x: -18, z: -68, kind: 'lookout', label: '峽谷中段觀測樁' },
+    { id: 'lookout_bw', x: 57.6, z: -40.6, kind: 'lookout', label: '高架木橋頭觀景台' },
     { id: 'boss_brief', x: 4.5, z: -146, kind: 'boss_brief', label: '克萊斯戰前觀測點' }
   ]
 };
@@ -373,6 +377,7 @@ export function buildFloor15MapFill(scene, mats, {
   getFloor15Height,
   getFloor15WalkableHeight,
   addCircleCollider,
+  town,
   onAsyncUpdate
 }) {
   const fillRoot = new THREE.Group();
@@ -445,19 +450,16 @@ export function buildFloor15MapFill(scene, mats, {
   const chestGlowMat = new THREE.MeshBasicMaterial({
     color: 0xfde047, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false
   });
-  const canopyRed = new THREE.MeshStandardMaterial({ color: 0x9b3b34, roughness: 0.88, side: THREE.DoubleSide });
-  const canopyBlue = new THREE.MeshStandardMaterial({ color: 0x2f5e7e, roughness: 0.88, side: THREE.DoubleSide });
+  const canopyRed = new THREE.MeshStandardMaterial({ color: 0x5e2620, roughness: 0.94, side: THREE.DoubleSide });
+  const canopyBlue = new THREE.MeshStandardMaterial({ color: 0x2c3b48, roughness: 0.94, side: THREE.DoubleSide });
   const canopyCream = new THREE.MeshStandardMaterial({ color: 0xcabca1, roughness: 0.9, side: THREE.DoubleSide });
-  const puddleMat = new THREE.MeshStandardMaterial({
-    color: 0x1d5f80, roughness: 0.10, metalness: 0.32, transparent: true, opacity: 0.58
-  });
 
   // ============================================================================
   // 1. PROP CLUSTERS EVERY 15–20m (East Boardwalk, Saltledge, N/S Blank Lands)
   // ============================================================================
   const clusterTransforms = [
     // East Saltledge Village (X58..82, Z-22..24 — clear of buildings, shelters & benches!)
-    { x: 60.5, z: 3.8, ry: 0.4, s: 1.0 },
+    { x: 62.2, z: 15.6, ry: 0.4, s: 1.0 },
     { x: 78, z: 8, ry: -0.9, s: 1.0 },
     { x: 79, z: -5, ry: 1.2, s: 1.05 },
     { x: 69, z: -22, ry: 0.2, s: 0.95 },
@@ -467,8 +469,8 @@ export function buildFloor15MapFill(scene, mats, {
     { x: 76, z: -26, ry: 0.3, s: 0.95 },
     { x: 87, z: -28, ry: 1.1, s: 1.05 },
     { x: 75.8, z: -42, ry: -0.6, s: 0.92 },
-    { x: 91, z: -46, ry: 2.4, s: 1.0 },
-    { x: 76.2, z: -58, ry: 0.8, s: 0.95 },
+    { x: 88, z: -36, ry: 2.4, s: 1.0 },
+    { x: 84, z: -66, ry: 0.8, s: 0.95 },
     { x: 95, z: -62, ry: -1.2, s: 1.08 },
     { x: 76, z: -74, ry: 1.5, s: 0.94 },
     { x: 89, z: -78, ry: 0.1, s: 1.0 },
@@ -514,7 +516,7 @@ export function buildFloor15MapFill(scene, mats, {
     flagClothItems.push({ x: x + 0.42, y: gy + 3.05, z, ry: 0.25 });
   });
   bakeFillItems(new THREE.CylinderGeometry(0.06, 0.08, 3.6, 6), flagPoleItems, 0x6f5138);
-  bakeFillItems(new THREE.ConeGeometry(0.32, 0.92, 4), flagClothItems.map((f) => ({ ...f, rz: -Math.PI / 2, sz: 0.16 })), 0x2f5e7e);
+  bakeFillItems(new THREE.ConeGeometry(0.32, 0.92, 4), flagClothItems.map((f) => ({ ...f, rz: -Math.PI / 2, sz: 0.05 })), 0x4e211c);
 
   // Upgrade prop clusters with salt_handcart_cluster.glb (1 draw call!)
   extractPropInstanced('salt_handcart_cluster.glb', { targetMaxHoriz: 2.6, sinkY: 0.02, roughnessMin: 0.72 }).then((asset) => {
@@ -531,7 +533,7 @@ export function buildFloor15MapFill(scene, mats, {
   // 2. ROAD VISUALIZATION (Curb Edgings, Milestones, Signposts, Tidal Gauge Pillars)
   // ============================================================================
   const curbItems = [];
-  for (let z = -34; z >= -114; z -= 4) {
+  for (let z = -34; z >= -46; z -= 4) {
     const gy = getFloor15Height(72, z) + 0.36;
     curbItems.push({ x: 69.7, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
     curbItems.push({ x: 74.3, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
@@ -544,24 +546,30 @@ export function buildFloor15MapFill(scene, mats, {
   // Fen marsh boardwalk (flat across Brine-Mist Fen y≈4m — zero cliff overhang!)
   const fenBridgeItems = [];
   const fenYaw = Math.atan2(-98 - (-84), 112 - 82);
-  for (let k = 0; k < 8; k++) {
-    const t = k / 7;
-    const bx = -84 - t * 14;
-    const bz = 82 + t * 30;
-    fenBridgeItems.push({ x: bx, y: yOf(bx, bz) + 0.08, z: bz, ry: fenYaw, sx: 2.6, sy: 0.22, sz: 4.8 });
+  // Split logs laid across two bearers: every plank a little off, so the track reads as hand-laid
+  const fenRun = Math.hypot(14, 30), fenPlanks = Math.floor(fenRun / 0.46);
+  for (let k = 0; k <= fenPlanks; k++) {
+    const t = k / fenPlanks, bx = -84 - t * 14, bz = 82 + t * 30, r1 = Math.sin(k * 12.9) * 43758.5, j = r1 - Math.floor(r1), r2 = j * 97.3, j2 = r2 - Math.floor(r2);
+    fenBridgeItems.push({ x: bx + (j - 0.5) * 0.16, y: yOf(bx, bz) + 0.15 + j2 * 0.03, z: bz, ry: fenYaw + (j2 - 0.5) * 0.07, sx: 2.35 + j * 0.5, sy: 0.09, sz: 0.40 });
+  }
+  const fenBearers = [];
+  for (let k = 0; k < 11; k++) {
+    const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 82 + t * 30;
+    for (const side of [-0.85, 0.85]) fenBearers.push({ x: bx + Math.cos(fenYaw) * side, y: yOf(bx, bz) + 0.02, z: bz - Math.sin(fenYaw) * side, ry: fenYaw, sx: 0.2, sy: 0.2, sz: fenRun / 11 + 0.1 });
   }
   bakeFillItems(new THREE.BoxGeometry(1, 1, 1), curbItems, 0x3b424d);
-  bakeFillItems(new THREE.BoxGeometry(1, 1, 1), fenBridgeItems, 0x6f5138);
+  bakeFillItems(new THREE.BoxGeometry(1, 1, 1), fenBridgeItems, 0x5f4a35);
+  bakeFillItems(new THREE.BoxGeometry(1, 1, 1), fenBearers, 0x46372a);
 
   // Milestones & Direction Signposts
   const milestoneSpecs = [
-    { x: 64, z: 0, msg: '路標：往西為懸索渡口（跨度 116m）｜往北為斷崖棧道 34m｜往東為採鹽曬場' },
-    { x: 74, z: -22, msg: '方向牌：↑ 斷崖棧道 12m → 北岬錨石站 102m ｜ ↓ 索爾特崖採鹽村 24m' },
-    { x: 74.5, z: -60, msg: '方向牌：↑ 錨石站 64m / 海閘塔 100m ｜ ↓ 索爾特崖 62m（注意強側風）' },
-    { x: 74.5, z: -96, msg: '方向牌：↑ 錨石站 28m ｜ ← 低潮時可眺望白殼鹽灘與潮穴' },
-    { x: -12, z: -30, msg: '里程碑：白殼鹽灘中段｜↑ 沉潮海閘塔 120m ｜ ↓ 鋼柱潮穴 84m' },
+    { x: 68.2, z: 1.8, msg: '路標：往西為懸索渡口（跨度 116m）｜往北為高架木橋 38m｜往東為採鹽曬場' },
+    { x: 74, z: -22, msg: '方向牌：↖ 高架木橋 22m → 北岬錨石站 102m ｜ ↓ 索爾特崖採鹽村 24m' },
+    { x: 59.8, z: -34.2, msg: '方向牌：↑ 高架木橋往錨石站 88m / 海閘塔 130m ｜ ↓ 索爾特崖 36m（橋上注意強側風）' },
+    { x: 49.5, z: -109.5, msg: '方向牌：↑ 錨石站 11m ｜ ← 海門城牆步道（穿過兩座城樓往西崖牧道；塔內旋梯可下到低潮堤道）' },
+    { x: -12, z: -30, msg: '里程碑：白殼鹽灘中段｜↑ 沉潮海閘塔 120m ｜ ↓ 鋼柱潮穴 118m' },
     { x: -78, z: 43.0, msg: '方向牌：↓ 俯瞰海霧鹽沼（由東北方斷崖階梯經白殼鹽灘可抵達鹽沼藥草區）' },
-    { x: 0, z: -120, msg: '方向牌：↑ 沉潮海閘塔前庭（Boss 巢穴警告：斷潮重螯・克萊斯）' }
+    { x: -8, z: -109, msg: '方向牌：↑ 穿過海門拱道往沉潮海閘塔前庭（Boss 巢穴警告：斷潮重螯・克萊斯）' }
   ];
   const msPostItems = milestoneSpecs.map((s) => ({ x: s.x, y: yOf(s.x, s.z) + 0.65, z: s.z }));
   const msBoardItems = milestoneSpecs.map((s) => ({ x: s.x, y: yOf(s.x, s.z) + 1.4, z: s.z, ry: 0.35 }));
@@ -579,9 +587,9 @@ export function buildFloor15MapFill(scene, mats, {
 
   // Tidal Gauge Pillars (tidal_gauge_pillar.glb, height 4.2m — placed firmly on level quays, never hanging off cliffs!)
   const gaugeCoords = [
-    { x: -59.5, z: -10.5 }, { x: 59.5, z: 13.5 }, { x: 75.5, z: -48 },
-    { x: 75.5, z: -86 }, { x: -8, z: -20 }, { x: 10, z: 40 },
-    { x: -8, z: -140 }, { x: 42, z: -112 }
+    { x: -59.5, z: -10.5 }, { x: 59.5, z: 13.5 }, { x: 60.5, z: -30 },
+    { x: 37, z: -18.5 }, { x: -17, z: -20 }, { x: -12.2, z: 45.5 },
+    { x: 3, z: -141 }, { x: 42, z: -112 }
   ].map((p) => ({ ...p, y: yOf(p.x, p.z) }));
   const procGaugeGroup = new THREE.Group();
   const pgPost = makeInst(new THREE.CylinderGeometry(0.28, 0.38, 4.2, 8), stoneMat, gaugeCoords.map((p) => ({ x: p.x, y: p.y + 2.1, z: p.z })), true, true);
@@ -791,7 +799,6 @@ export function buildFloor15MapFill(scene, mats, {
   };
   const oldSluiceHolders = [];
   const oldCageHolders = [];
-  const shelterHolders = [];
   MAP_POIS.stories.forEach((st) => {
     const gy = yOf(st.x, st.z);
     const holder = new THREE.Group();
@@ -812,11 +819,7 @@ export function buildFloor15MapFill(scene, mats, {
       qaRoots.push(holder);
       addCircleCollider(st.x, st.z, 1.5, gy - 1, gy + 4.0);
     } else if (st.kind === 'salt_miner_shelter') {
-      const p = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, 3.0), woodMat);
-      p.position.y = 1.4;
-      holder.add(p);
-      shelterHolders.push({ holder, proc: p, x: st.x, y: gy, z: st.z, ry: 0 });
-      addCircleCollider(st.x, st.z, 1.9, gy - 1, gy + 4.0);
+      town.place('shelter', { x: st.x, y: gy, z: st.z, s: 0.9 });
     } else if (st.kind === 'salt_cart') {
       const worldOff = new THREE.Matrix4().makeTranslation(st.x, gy, st.z);
       bakeFillPart(
@@ -887,39 +890,14 @@ export function buildFloor15MapFill(scene, mats, {
   // ============================================================================
   // 5. EAST SALTLEDGE VILLAGE FACILITIES (Market, Rest Shelter, Repair Bench, Ferry Shed)
   // ============================================================================
-  const addFacilityShelter = (x, z, rotY) => {
-    const gy = yOf(x, z);
-    const holder = new THREE.Group();
-    holder.position.set(x, gy, z);
-    holder.rotation.y = rotY;
-    const proc = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, 3.0), woodMat);
-    proc.position.y = 1.4;
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.25, 3.5), canopyBlue);
-    roof.position.y = 2.9;
-    proc.add(roof);
-    holder.add(proc);
-    fillRoot.add(holder);
-    addCircleCollider(x, z, 1.9, gy - 1, gy + 4.0);
-    shelterHolders.push({ holder, proc, x, y: gy, z, ry: rotY });
-  };
+  const addFacilityShelter = (x, z, ry) => town.place('shelter', { x, y: yOf(x, z), z, ry, s: 0.8 });
   addFacilityShelter(64.5, -18.5, 0.25); // Rest / Save Shelter (clear of Saltledge houses & bench shelter!)
   addFacilityShelter(62.5, -9.5, Math.PI * 0.5); // East Ferry Waiting Shed (clear of Cableway pier & Torren!)
 
-  extractPropInstanced('salt_miner_shelter.glb', { targetHeight: 3.6, sinkY: 0.04, roughnessMin: 0.72 }).then((asset) => {
-    if (!asset) return;
-    const im = makeInst(asset.geometry, asset.material, shelterHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), false, true);
-    if (im) {
-      fillRoot.add(im);
-      shelterHolders.forEach((it) => { it.proc.visible = false; });
-      onAsyncUpdate?.();
-    }
-  }).catch(() => {});
 
   // Repair Bench (Salt Market Stall uses the unified nordic_market_pavilion.glb at (66, -3.5) — zero duplicate stall!)
   const repY = yOf(75, -2);
-  bakeFillPart(new THREE.BoxGeometry(2.4, 0.9, 1.2), new THREE.Matrix4().makeTranslation(75, repY + 0.45, -2), 0x6f5138);
-  bakeFillPart(new THREE.BoxGeometry(0.9, 0.55, 0.45), new THREE.Matrix4().makeTranslation(75.4, repY + 1.15, -2), 0x343a44);
-  addCircleCollider(75, -2, 1.15, repY - 1, repY + 2.5);
+  town.place('workbench', { x: 75, y: repY, z: -2 });
 
   // Facility interactions
   extraInteractables.push(
@@ -927,8 +905,9 @@ export function buildFloor15MapFill(scene, mats, {
     { id: 'fac_rest', type: 'village_rest', x: 64.5, y: yOf(64.5, -18.5), z: -18.5, radius: 4.6, label: '[E] 在「鹽工休息棚」休息回血並存檔' },
     { id: 'fac_repair', type: 'village_repair', x: 75, y: yOf(75, -2), z: -2, radius: 4.2, label: '[E] 修理補給台（免費磨刃回滿耐久）' },
     { id: 'fac_ferry', type: 'ferry_schedule', x: 62.5, y: yOf(62.5, -9.5), z: -9.5, radius: 4.5, label: '[E] 查看東岸渡口候船班次表' },
-    { id: 'lookout_mid', type: 'story', title: '峽谷中段觀測樁', text: '距西岸布萊恩港約 70m、距北端沉潮海閘塔約 84m。注意腳下濕鹽苔石道極滑，急漲前請向東西避潮石龕靠攏。', x: 0, y: yOf(0, -68), z: -68, radius: 4.2, label: '[E] 觀測峽谷中段潮線指引' },
-    { id: 'lookout_bw', type: 'story', title: '斷崖棧道中段觀景台', text: '由此向北可遠眺錨石站營火與沉潮海閘塔巨影。棧道受強側風影響，下方白殼鹽灘只在低潮時露出通行窗。', x: 75.5, y: yOf(75.5, -64), z: -64, radius: 4.2, label: '[E] 眺望鹽峽全景與指引' },
+    { id: 'lookout_mid', type: 'story', title: '峽谷中段觀測樁', text: '距西岸布萊恩港約 70m、距北端沉潮海閘塔約 84m。注意腳下濕鹽苔石道極滑，急漲前請向東西避潮石龕靠攏。', x: -18, y: yOf(-18, -68), z: -68, radius: 4.2, label: '[E] 觀測峽谷中段潮線指引' },
+    { id: 'lookout_bw', type: 'story', title: '高架木橋頭觀景台', text: '由此向北可遠眺錨石站營火、海門要塞與後方的沉潮海閘塔。木橋跨過海蝕凹洞，受強側風影響，下方灘地只在低潮時露出通行窗。', x: 57.6, y: yOf(57.6, -40.6), z: -40.6, radius: 4.2, label: '[E] 眺望鹽峽全景與指引' },
+    { id: 'lookout_gate', type: 'story', title: '海門要塞・城牆步道', text: '腳下就是海門拱道，低潮時堤道從這裡穿過去。往北看得到沉潮海閘塔，往南是整條鹽峽、兩岸棧道與懸索吊籠。東端直通錨石站，西端的岩中石階通往西崖牧道。', x: 1.5, y: 22.0, z: -116.6, radius: 2.6, label: '[E] 從城牆上眺望鹽峽' },
     { id: 'boss_brief', type: 'story', title: '克萊斯戰前觀測點', text: '【戰前情報】守層 Boss「斷潮重螯・克萊斯」有三段水位變化（0.2m→0.9m→4.2m）。滿潮時務必退上四座 +5.5m 鹽柱懸台，等牠右爪卡柱 3.2s 再全力反擊！', x: 4.5, y: yOf(4.5, -146), z: -146, radius: 4.6, label: '[E] 檢視克萊斯戰前情報' }
   );
 
@@ -1019,22 +998,7 @@ export function buildFloor15MapFill(scene, mats, {
   eastPan.rotation.x = -Math.PI / 2;
   eastPan.position.set(86, 28.08, 0);
   fillRoot.add(eastPan);
-  const flatPan = new THREE.Mesh(new THREE.PlaneGeometry(36, 48), gridMat);
-  flatPan.rotation.x = -Math.PI / 2;
-  flatPan.position.set(14, 0.35, -6);
-  fillRoot.add(flatPan);
-
-  // Reflective shallow tidal puddles on low-tide Crustflat
-  const puddleItems = [
-    { x: -12, z: -8, sx: 4.5, sy: 1, sz: 3.1 },
-    { x: 14, z: -22, sx: 5.2, sy: 1, sz: 3.8 },
-    { x: -20, z: 22, sx: 4.0, sy: 1, sz: 2.8 },
-    { x: 18, z: 18, sx: 3.6, sy: 1, sz: 2.6 },
-    { x: -6, z: -56, sx: 5.8, sy: 1, sz: 3.4 },
-    { x: 12, z: -78, sx: 4.2, sy: 1, sz: 3.0 }
-  ].map((p) => ({ ...p, y: getFloor15Height(p.x, p.z) + 0.06 }));
-  const puddleIm = makeInst(new THREE.CircleGeometry(1, 14), puddleMat, puddleItems.map((p) => ({ ...p, rx: -Math.PI / 2 })), false, true);
-  if (puddleIm) fillRoot.add(puddleIm);
+  // Tide pools are real hollows in the gorge floor (gorgeSeabed), filled by the water surface itself.
 
   // Weathered coastal basalt rock outcrops (replaced pale marshmallow blobs with Blender basalt_reef_cluster.glb!)
   const outcropSpecs = [
@@ -1052,6 +1016,7 @@ export function buildFloor15MapFill(scene, mats, {
     roughnessScale: 1.05
   }).then((asset) => {
     if (!asset) return;
+    dressAsGorgeRock(asset.material);
     const outcropIm = makeInst(asset.geometry, asset.material, outcropSpecs, false, true);
     if (outcropIm) {
       fillRoot.add(outcropIm);
@@ -1068,40 +1033,22 @@ export function buildFloor15MapFill(scene, mats, {
   ].map((c) => ({ x: c.x, y: getFloor15Height(c.x, c.z) + 0.12, z: c.z, rx: -Math.PI / 2, rz: c.rz }));
   const clawIm = makeInst(new THREE.PlaneGeometry(5.6, 2.8), clawMat, clawItems, false, false);
   if (clawIm) fillRoot.add(clawIm);
-  const bossPillarItems = [];
-  for (let i = 0; i < 6; i++) {
-    const ang = Math.PI * 0.14 + (i / 5) * Math.PI * 0.72;
-    const bx = Math.cos(ang) * 22;
-    const bz = -148 - Math.sin(ang) * 18;
+  for (const [bx, bz, h] of SALT_PILLARS) { // the columns themselves are part of the gorge rock mesh
     const gy = getFloor15Height(bx, bz);
-    addCircleCollider(bx, bz, 1.35, gy - 1, gy + 11.0);
-    bossPillarItems.push({ x: bx, y: gy + 4.4, z: bz, sx: 1.0, sy: 1.0 + (i % 2) * 0.28, sz: 1.0, ry: ang });
+    addCircleCollider(bx, bz, 1.35, gy - 1, gy + h + 1.5);
   }
-  bakeFillItems(new THREE.CylinderGeometry(0.95, 1.35, 9.0, 6), bossPillarItems, 0xe6e1d5);
   if (fillBakedParts.length) {
     const mergedFillGeo = BufferGeometryUtils.mergeGeometries(fillBakedParts, false);
     fillBakedParts.forEach((g) => g.dispose());
     const fillStaticMesh = new THREE.Mesh(
       mergedFillGeo,
-      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0.12 })
+      mats.prop
     );
     fillStaticMesh.name = 'fillStaticMesh';
     fillStaticMesh.castShadow = false;
     fillStaticMesh.receiveShadow = true;
     fillRoot.add(fillStaticMesh);
   }
-
-  // Drifting fjord mist bands (2 low-cost transparent planes)
-  const mistMat = new THREE.MeshBasicMaterial({
-    color: 0xd8ebf5, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false
-  });
-  const mistBands = [];
-  [[-12, 10, -48, 86, 12], [18, 12, -108, 76, 14]].forEach(([x, y, z, w, h]) => {
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mistMat);
-    m.position.set(x, y, z);
-    fillRoot.add(m);
-    mistBands.push(m);
-  });
 
   // (Removed obsolete pre-expansion untextured placeholder silhouette towers at ±160m; real outer districts & lighthouses now occupy R=140..320m!)
 
@@ -1119,10 +1066,11 @@ export function buildFloor15MapFill(scene, mats, {
       });
     }
     let ironDirty = false;
+    const eye = camPos || playerPos;
     nodeVisuals.forEach((v) => {
       const exposed = !v.nd.lowTideOnly || waterY <= 1.65;
       const targetScale = exposed ? v.holder.scale.x : 0.0;
-      v.holder.visible = exposed;
+      v.holder.visible = exposed && (!eye || (eye.x - v.x) ** 2 + (eye.z - v.z) ** 2 < 65 * 65);
       if (v.haloOn !== exposed) {
         v.haloOn = exposed;
         setHaloState(v.haloIdx, v.x, v.y + 0.08, v.z, exposed ? 1.0 : 0.0);
@@ -1138,10 +1086,6 @@ export function buildFloor15MapFill(scene, mats, {
       }
     });
     if (ironDirty && ironNodeIm) ironNodeIm.instanceMatrix.needsUpdate = true;
-    // Gentle drift for fjord mist bands
-    for (let i = 0; i < mistBands.length; i++) {
-      mistBands[i].position.x = (i === 0 ? -12 : 18) + Math.sin(elapsed * 0.14 + i * 2) * 14;
-    }
     const isHighOrbit = !!camPos && camPos.y > 160;
     const cullSq = 85 * 85;
     // Distance-cull region-specific fill meshes beyond 155m from camPos (show all in high orbit)
@@ -1153,11 +1097,7 @@ export function buildFloor15MapFill(scene, mats, {
       return (dx * dx + dz * dz) <= regCullSq;
     };
     eastPan.visible = nearCam(86, 0);
-    flatPan.visible = nearCam(14, -6);
     if (clawIm) clawIm.visible = nearCam(0, -148);
-    if (puddleIm) puddleIm.visible = nearCam(0, -20);
-    const mistVis = nearCam(0, -78);
-    for (let i = 0; i < mistBands.length; i++) mistBands[i].visible = mistVis;
     if (oldSluiceIm) oldSluiceIm.visible = nearCam(0, 0);
     if (oldCageRef) oldCageRef.visible = nearCam(-64, -96);
     // Gentle idle breathing for East Saltledge shared-GLB villagers (distance-culled >85m!)

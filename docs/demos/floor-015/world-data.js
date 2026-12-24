@@ -6,6 +6,7 @@
  */
 
 import { readProgress, writeProgress } from './progress.js';
+import { discCatalog, discQuestState } from './disc/story.js';
 export { SAVE_KEY } from './progress.js';
 
 export const DEFAULT_WORLD_FLAGS = {
@@ -212,7 +213,7 @@ export const LANDMARKS = {
     id: 'rivet_hollow',
     name: '鋼柱潮穴（6×8m 防鏽鋼柱）',
     zone: 'rivet_hollow',
-    x: 0, z: 54, elev: 0.1,
+    x: 0, z: 88, elev: 0.1,
     safe: false,
     note: '全塔 20% 鋼鐵視覺錨點・68Hz→132Hz 共鳴計與精鋼礦脈'
   },
@@ -672,7 +673,7 @@ export const NPC_DEFS = [
     name: '防鏽鐵匠・克勞斯',
     en: 'Klaus the Brine-Smith',
     role: '鹽崖鍛造街首席鐵匠（系統原住民）',
-    x: -94.0, z: -23.8, elev: 32, rotY: 0.35,
+    x: -94.0, z: -23.4, elev: 32, rotY: 0.35,
     coatHex: 0x2b2320, trimHex: 0xe07a3c, hairHex: 0x9ca3af,
     catchphrase: '「普通水淬出來的刀，在這裡吹兩天海風就開始生紅斑。想讓高碳鋼咬住鹽峽，得用鹽去馴服它。」',
     questIds: ['quench_seal']
@@ -864,6 +865,8 @@ export const QUEST_CATALOG = {
   }
 };
 
+Object.assign(QUEST_CATALOG, discCatalog());
+
 export function createDefaultState() {
   return {
     col: 2800,
@@ -911,7 +914,8 @@ export function createDefaultState() {
       windmill_sync:   { status: 'available', synced: false },
       ruin_valves:     { status: 'available', solved: false },
       smuggler_vault:  { status: 'available', opened: false },
-      twin_beacon:     { status: 'available', chimed: false }
+      twin_beacon:     { status: 'available', chimed: false },
+      ...discQuestState()
     },
     world_flags: { ...DEFAULT_WORLD_FLAGS },
     openedChests: {},

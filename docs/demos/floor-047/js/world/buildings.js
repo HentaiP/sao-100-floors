@@ -472,9 +472,9 @@ kernel.lanternPts = [];
 kernel.buildings = []; // 可進入建築登記（house/chapel/greenhouse）
 kernel.nearFadeMeshes = []; // 近相機淡出（吊燈/橫樑，expansion 每幀更新）
 
-HOUSE_COLS = [0xf4efe6,0xf1e9da,0xf7f2e8,0xefe6d6,0xf4efe6,0xe9e2d2,0xf6f0e2,0xeee4d4]; // 白石牆 #F4EFE6 為主
+HOUSE_COLS = [0xf6e3c8,0xf3cfd8,0xcfe4d2,0xf6e8b8,0xdcd2ee,0xf6d8c2,0xcfe0ee,0xf2e6da]; // 2026-12-23 牆色差異化：奶油/粉/薄荷/鵝黃/薰衣草/蜜桃/霧藍（既有批次）
 
-ROOF_COLS = [0xc96f4b,0xbf6240,0xd07a52,0x5d6f8a,0xc96f4b,0xb85a3e]; // 陶瓦 #C96F4B 為主、少量藍灰
+ROOF_COLS = [0xc96f4b,0xbf6240,0xd07a52,0x5d6f8a,0x7a4a6e,0x4a7d74,0xc96f4b,0xb85a3e]; // 屋頂色輪替加權：陶瓦為主、藍灰/梅紫/青瓷點綴
 
 
 /* ---------- 街道家具 ---------- */

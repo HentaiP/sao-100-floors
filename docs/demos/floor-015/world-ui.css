@@ -331,6 +331,10 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 .zone-dot.field { background: var(--amber); }
 .zone-dot.danger { background: var(--crimson); }
 .surface-pill { font-family: var(--font-mono); font-size: 10.5px; color: #cbd5e1; }
+.quest-pill { display: block; width: fit-content; max-width: 316px; padding: 5px 10px; font: 500 11.5px/1.45 var(--font-body, inherit); text-align: left; color: #fff4d6; background: var(--glass); border: 1px solid rgba(255, 210, 74, 0.42); border-left-width: 3px; cursor: pointer; pointer-events: auto; }
+.quest-pill[hidden] { display: none; }
+.quest-pill b { display: block; color: #ffd24a; font-weight: 700; }
+.quest-pill:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* Top-Center Clickable Live Tide & Acoustic Steel-Pillar Telemetry */
 .tide-bar {
@@ -1301,6 +1305,16 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
   border: 1px solid rgba(214, 168, 90, 0.52);
   box-shadow: 0 6px 20px rgba(8, 18, 30, 0.25);
 }
+
+.fjord-chart.f15-worldmap { max-width: none; }
+/* 地圖頁放寬：全圖有五十多個地名，標準視窗寬度讀不清楚 */
+@media (min-width: 820px) {
+  dialog#window.ac-menu:has(.f15-worldmap) { width: min(980px, 96vw); }
+  dialog#window.ac-menu:has(.f15-worldmap) .panel { height: 94dvh; }
+}
+.f15-pin { cursor: pointer; }
+.f15-pin:hover circle:nth-child(2), .f15-pin:focus-visible circle:nth-child(2) { stroke: #fff; stroke-width: 2.4; }
+.f15-pin:focus { outline: none; }
 
 /* Shared Puzzle Modal (#f15-puzzle-dialog) */
 #f15-puzzle-dialog {

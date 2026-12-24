@@ -19,6 +19,7 @@
 
 let kernel;
 let banners = [];        // {mesh, base, phase, x, z, h}
+let crowd = null;        // 人口填充 InstancedMesh（市集人群＋東路巡邏）
 let streamTex = null;    // 溪流水紋（uv 流動）
 
 const LANTERN = 0xffb95a;  // Gemini 燈籠色
@@ -250,9 +251,109 @@ function buildGateBoardwalk() {
   });
 }
 
+/* 岩屋背面差異化：屋頂/煙囪/曬架/藤蔓/柴堆輪替（走既有 bucket，零新增 draw）
+   背面朝向 local -z（岩體後方）；不進室內、不擋門口動線 */
+function buildHouseBacks() {
+  (kernel.HOUSES || []).forEach((hs, idx) => {
+    const [x, z, ry, w, h] = hs;
+    const R = kernel.mulberry(900 + idx * 31);
+    kernel.push(x, 0, z, { ry });
+    const variant = idx % 3;
+    if (variant === 0) {                                   // 屋頂瓦帽＋第二煙囪
+      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -4.6,
+        { rx: .34, uvx: 3.4, uvy: 1.2, uv: 1 });
+      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -6.4,
+        { rx: -.34, uvx: 3.4, uvy: 1.2, uv: 1 });
+      kernel.put("log", kernel.CYL(.09, .09, w * .74, 8), -w * .08, h * 1.1, -5.5, { rz: Math.PI / 2 });
+      const cx = -w * .32;
+      kernel.put("stone", kernel.CYL(.26, .38, 2.0, 10), cx, h + .35, -4.4, { uv: 1.6 });
+      kernel.put("stone", kernel.CYL(.4, .34, .22, 10), cx, h + 1.42, -4.4, { uv: 1.4 });
+    } else if (variant === 1) {                            // 曬架＋布料（背面生活感）
+      const sx = w * .52, sz = -6.2;
+      [-1.5, 1.5].forEach(dx => {
+        kernel.put("log", kernel.CYL(.06, .08, 2.5, 8), sx + dx, 1.25, sz);
+        kernel.beam("log", [sx + dx, 2.35, sz], [sx + dx * .82, 2.5, sz], .04);
+      });
+      kernel.put("rope", kernel.CYL(.018, .018, 3.1, 5), sx, 2.42, sz, { rz: Math.PI / 2 });
+      for (let i = 0; i < 4; i++)
+        kernel.put("awning", kernel.PLANE(.62, .85 + R() * .3),
+          sx - 1.15 + i * .76, 1.95, sz + (R() - .5) * .06, { ry: (R() - .5) * .3, uv: 1 });
+      kernel.put("wood", kernel.RB(1.3, .5, .6, .04), sx - .4, .25, sz + .9, { uv: 1.2 }); // 洗衣盆座
+    } else {                                               // 藤蔓爬背＋柴堆
+      for (let i = 0; i < 7; i++) {
+        const vx = -w * .34 + i * w * .11, vy = h * (.3 + R() * .5);
+        kernel.put("leaf", kernel.PLANE(1.1 + R() * .8, 1.4 + R()),
+          vx, vy, -7.6 + R() * .5, { ry: Math.PI + (R() - .5) * .6 });
+      }
+      for (let i = 0; i < 6; i++)
+        kernel.put("log", kernel.CYL(.13, .15, 1.7, 8),
+          w * .5 + (i % 3) * .3, .16 + ((i / 3) | 0) * .28, -6.4, { rz: Math.PI / 2, uv: 1.2 });
+    }
+    kernel.pop();
+  });
+}
+
+/* 人口填充：廣場市集人群（站立微晃）＋東路巡邏隊（往返走動）
+   InstancedMesh 身體＋頭共 4 draw；遠距整組隱藏降級，不動 NPC 本體/HCS */
+function buildCrowd() {
+  const T = kernel.THREE, R = kernel.mulberry(5623);
+  const folks = [];
+  const market = [[-5.5, -8.2], [-2.8, -8.8], [2.2, -9.4], [5.4, -8.6], [10.6, -7.8],
+    [13.8, -8.4], [-7.5, -6.4], [7.8, -6.2], [-13, -2], [-16.5, 6.5], [0, -4.5], [16, -5]];
+  market.forEach(p => folks.push({ x: p[0] + (R() - .5), z: p[1] + (R() - .5),
+    yaw: Math.PI + (R() - .5) * .9, s: .92 + R() * .16, patrol: 0, phase: R() * 6.28 }));
+  for (let i = 0; i < 4; i++)
+    folks.push({ x: 42 + i * 3.2, z: 1.2 + (i % 2) * 1.6, yaw: Math.PI / 2,
+      s: .95 + R() * .12, patrol: 1, phase: i * 1.7, off: i * 3.2 });
+  const bodyIM = new T.InstancedMesh(new T.CapsuleGeometry(.31, .66, 3, 9),
+    new T.MeshStandardMaterial({ roughness: .92 }), folks.length);
+  const headIM = new T.InstancedMesh(kernel.SPH(.215, 11, 9),
+    new T.MeshStandardMaterial({ roughness: .88 }), folks.length);
+  const cols = [0x7a4a3a, 0x3d5a6b, 0x6b7a44, 0x8a6a3c, 0x5c4a6e, 0x94503c, 0x46635a, 0xb08a5a];
+  const skins = [0xe8bf98, 0xd8a87e, 0xc99872, 0xf0cda8];
+  const col = new T.Color();
+  folks.forEach((f, i) => {
+    bodyIM.setColorAt(i, col.setHex(cols[(R() * cols.length) | 0]));
+    headIM.setColorAt(i, col.setHex(skins[(R() * skins.length) | 0]));
+  });
+  bodyIM.castShadow = headIM.castShadow = true;
+  kernel.scene.add(bodyIM, headIM);
+  crowd = { folks, bodyIM, headIM, m4: new T.Matrix4(), q: new T.Quaternion(),
+            e: new T.Euler(), v: new T.Vector3(), sc: new T.Vector3() };
+}
+function updateCrowd(time) {
+  if (!crowd) return;
+  const px = kernel.P ? kernel.P.pos.x : 0, pz = kernel.P ? kernel.P.pos.z : 0;
+  const near = Math.hypot(px, pz) < 120;                   // 遠距降級：整組隱藏
+  crowd.bodyIM.visible = crowd.headIM.visible = near;
+  if (!near) return;
+  crowd.folks.forEach((f, i) => {
+    let x = f.x, z = f.z, yaw = f.yaw, bob = Math.sin(time * 1.6 + f.phase) * .02;
+    if (f.patrol) {                                        // 東路巡邏：x 40↔64 往返
+      const span = 24, u = ((time * .055 + f.off / span) % 2 + 2) % 2;
+      const k = u < 1 ? u : 2 - u;
+      x = 40 + k * span; z = f.z;
+      yaw = u < 1 ? Math.PI / 2 : -Math.PI / 2;
+      bob = Math.abs(Math.sin(time * 5.2 + f.phase)) * .07;
+    }
+    const y = kernel.groundH(x, z);
+    crowd.e.set(0, yaw, Math.sin(time * 1.3 + f.phase) * .03);
+    crowd.q.setFromEuler(crowd.e);
+    crowd.m4.compose(crowd.v.set(x, y + .78 * f.s + bob, z), crowd.q,
+      crowd.sc.set(f.s, f.s, f.s));
+    crowd.bodyIM.setMatrixAt(i, crowd.m4);
+    crowd.m4.compose(crowd.v.set(x, y + 1.58 * f.s + bob, z), crowd.q,
+      crowd.sc.set(f.s, f.s, f.s));
+    crowd.headIM.setMatrixAt(i, crowd.m4);
+  });
+  crowd.bodyIM.instanceMatrix.needsUpdate = true;
+  crowd.headIM.instanceMatrix.needsUpdate = true;
+}
+
 function updateArtPolish(dt, time) {
   if (streamTex) streamTex.offset.y -= dt * .45;   // 溪水往池塘流
   const px = kernel.P ? kernel.P.pos.x : 0, pz = kernel.P ? kernel.P.pos.z : 0;
+  updateCrowd(time);
   banners.forEach(b => {
     b.mesh.visible = Math.hypot(px - b.x, pz - b.z) < 95;
     if (!b.mesh.visible) return;
@@ -281,5 +382,7 @@ export async function init(context) {
   buildVines();
   buildBanners();
   buildStream();
+  buildHouseBacks();
+  buildCrowd();
   kernel.flushBuckets(kernel.scene, true);
 }

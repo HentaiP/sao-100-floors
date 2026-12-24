@@ -91,6 +91,36 @@ export function register(context) {
 export async function init(context) {
   kernel = context;
 
+/* 共用音效（shared/audio/sfx-player.js＋第 1 層 global OGG，CC BY-SA 4.0）：
+   戰鬥/UI/腳步換共用包；bell/bloom/pollen/talk/ambient 環境特色與 TTS 保留自製。
+   未載入或載入失敗時 play() 回 false，各方法照原程序化合成 fallback。 */
+const SHARED_SFX_MAP_047 = {
+  ui: "ui-button-click.ogg",
+  swing0: "../skill_slash_1.ogg", swing1: "../skill_slash_2.ogg", swing2: "../skill_slash_3.ogg",
+  hit: "combat-hit.ogg", crit: "combat-guard-break.ogg",
+  shatter: "sys-polygon-shatter.ogg", coin: "item-pickup.ogg",
+  warp: "sys-teleport-gate.ogg", hurt: "combat-impact-blunt.ogg", bite: "combat-hit.ogg",
+  stepStone: ["footstep-stone-01.ogg","footstep-stone-02.ogg","footstep-stone-03.ogg"],
+  stepWood: ["footstep-wood-01.ogg","footstep-wood-02.ogg","footstep-wood-03.ogg"],
+  stepGrass: ["footstep-grass-01.ogg","footstep-grass-02.ogg","footstep-grass-03.ogg"],
+};
+let sharedSfx47 = null;
+function initSharedSfx47(snd) {
+  if (sharedSfx47) return;
+  import("../../../../shared/audio/sfx-player.js").then(({ createSharedSfx }) => {
+    sharedSfx47 = createSharedSfx({
+      map: SHARED_SFX_MAP_047,
+      getContext: () => snd.ctx,
+      getDestination: () => snd.master,
+      isEnabled: () => snd.on,
+      getVolume: () => 1, /* 主音量由 AudioSys master 統一控制，避免滑桿倍率套兩次 */
+    });
+    snd.sharedSfx = sharedSfx47;
+    sharedSfx47.preload();
+  }).catch(() => { /* 載入失敗：全程程序化 fallback */ });
+}
+const playShared47 = (name, opt) => !!(sharedSfx47 && sharedSfx47.play(name, opt));
+
 
 /* ---------- 程序化音效 ---------- */
 kernel.Snd = {ctx:null,on:true,
@@ -106,7 +136,7 @@ kernel.Snd = {ctx:null,on:true,
       this.verb=this.ctx.createConvolver();this.verb.buffer=buf;
       this.wet=this.ctx.createGain();this.wet.gain.value=.4;
       this.verb.connect(this.wet);this.wet.connect(this.master);
-      this.ambient(); if(kernel.AudioSys)kernel.AudioSys.unlock(this.ctx,this.master);
+      this.ambient(); initSharedSfx47(this); if(kernel.AudioSys)kernel.AudioSys.unlock(this.ctx,this.master);
     }catch(e){}},
   env(g,t,a,d,peak){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);
     g.gain.exponentialRampToValueAtTime(.0001,t+a+d)},
@@ -142,27 +172,27 @@ kernel.Snd = {ctx:null,on:true,
       setTimeout(chirp,1800+Math.random()*5200)};
     setTimeout(chirp,900);
   },
-  ui(){this.tone(1320,"sine",.005,.16,.12,1760)},
+  ui(){if(playShared47("ui"))return;this.tone(1320,"sine",.005,.16,.12,1760)},
   talk(){this.tone(880+Math.random()*220,"sine",.004,.07,.035)},
-  swing(n){if(kernel.AudioSys)kernel.AudioSys.grunt("attack");this.noise(.02,.2,.34,900+n*300,3400+n*700,1.4);this.tone(220+n*90,"triangle",.01,.18,.06,90)},
-  hit(crit){this.noise(.004,.14,.4,2400,700,.8);this.tone(crit?1560:980,"triangle",.004,.22,.16,420);
+  swing(n){if(kernel.AudioSys)kernel.AudioSys.grunt("attack");if(playShared47("swing"+(((n|0)%3+3)%3)))return;this.noise(.02,.2,.34,900+n*300,3400+n*700,1.4);this.tone(220+n*90,"triangle",.01,.18,.06,90)},
+  hit(crit){if(playShared47(crit?"crit":"hit"))return;this.noise(.004,.14,.4,2400,700,.8);this.tone(crit?1560:980,"triangle",.004,.22,.16,420);
     if(crit)this.tone(2340,"sine",.004,.4,.12)},
-  shatter(){for(let i=0;i<9;i++)setTimeout(()=>this.tone(1800+Math.random()*2600,"sine",.003,.5,.09),i*36);
+  shatter(){if(playShared47("shatter"))return;for(let i=0;i<9;i++)setTimeout(()=>this.tone(1800+Math.random()*2600,"sine",.003,.5,.09),i*36);
     this.noise(.005,.5,.2,5200,1400,.6)},
   bell(){const f=196;
     [[1,.5,4.5],[2.02,.3,3.4],[2.74,.2,2.6],[3.76,.13,1.8],[5.4,.07,1.1],[8.9,.035,.6]].forEach(([m,p,d])=>
       this.tone(f*m,"sine",.004,d,p));
     this.noise(.003,.12,.1,3800,1200,2)},
-  coin(){if(kernel.AudioSys)kernel.AudioSys.jingle();this.tone(2093,"sine",.004,.5,.14);setTimeout(()=>this.tone(2637,"sine",.004,.7,.1),70);
+  coin(){if(kernel.AudioSys)kernel.AudioSys.jingle();if(playShared47("coin"))return;this.tone(2093,"sine",.004,.5,.14);setTimeout(()=>this.tone(2637,"sine",.004,.7,.1),70);
     setTimeout(()=>this.noise(.01,.3,.08,3000,900,1),240)},
   bloom(){[523.25,659.25,783.99,1046.5,1318.5,1568].forEach((f,i)=>
       setTimeout(()=>this.tone(f,"sine",.02,2.4,.13),i*190));
     this.noise(.4,2.2,.05,6000,9000,.5)},
-  warp(){this.noise(.08,.7,.2,400,5200,1.2);this.tone(440,"sine",.05,.8,.1,1320)},
-  hurt(){if(kernel.AudioSys)kernel.AudioSys.grunt("hurt");this.tone(160,"sawtooth",.005,.2,.12,80);this.noise(.004,.12,.18,700,240,1)},
-  bite(){this.noise(.004,.1,.34,1500,300,1);this.tone(120,"triangle",.004,.16,.2,60)},
+  warp(){if(playShared47("warp"))return;this.noise(.08,.7,.2,400,5200,1.2);this.tone(440,"sine",.05,.8,.1,1320)},
+  hurt(){if(kernel.AudioSys)kernel.AudioSys.grunt("hurt");if(playShared47("hurt"))return;this.tone(160,"sawtooth",.005,.2,.12,80);this.noise(.004,.12,.18,700,240,1)},
+  bite(){if(playShared47("bite",{pitch:.8}))return;this.noise(.004,.1,.34,1500,300,1);this.tone(120,"triangle",.004,.16,.2,60)},
   pollen(){this.noise(.02,.3,.14,900,2600,1)},
-  step(run,surface){const f=surface==="stone"?900:surface==="wood"?520:340;this.noise(.004,.07,run?.075:.045,f,f*.45,.7)},
+  step(run,surface){if(playShared47(surface==="stone"?"stepStone":surface==="wood"?"stepWood":"stepGrass",{gain:run?.9:.65}))return;const f=surface==="stone"?900:surface==="wood"?520:340;this.noise(.004,.07,run?.075:.045,f,f*.45,.7)},
 };
 }
 

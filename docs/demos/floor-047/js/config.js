@@ -77,10 +77,10 @@ kernel.SHRINE = {x:0,z:-86};
 /* ---------- 守層 Boss（原創：原作未確認 47 層 Boss，見考據面板） ---------- */
 kernel.BOSS = {
   name:"繁花女王・維奧拉", en:"VIOLA, QUEEN OF THE GIANT BLOOM",
-  arena:{x:0,z:-146,r:24,y:1.2}, gate:{x:0,z:-119.5},
+  arena:{x:0,z:-146,r:25.4,y:1.2} /* 2026-12-23 打磨：有效戰鬥面積擴大 */, gate:{x:0,z:-119.5},
   maxhp:18000, bars:3, phase2At:.66, enrageAt:.33, coreMul:2,
   windupMin:.75, summonCap:[2,2,3],
-  dmg:{sweep:780,bind:420,poisonTick:95,petal:380,shock:950},
+  dmg:{sweep:780,bind:420,poisonTick:95,petal:380,shock:950,whirl:520} /* whirl=P3 花瓣旋風，保守值 */,
   la:"繁花女王之冠", col:9800, exp:4200,
 };
 

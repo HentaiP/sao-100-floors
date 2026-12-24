@@ -21,6 +21,7 @@ function toggleScenic(){
 }
 
 function tryJump(){
+  if(kernel.cineLock)return; /* Boss 演出中 */
   if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return; /* 傳送選單/考據面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
   if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
@@ -40,6 +41,7 @@ function tryJump(){
 }
 
 function doInteract(){
+  if(kernel.cineLock)return; /* Boss演出中暫停互動：跳過鍵只跳過，不同時觸發撤退等互動 */
   if(!kernel.started||kernel.loreOpen||kernel.exploreOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
@@ -48,6 +50,7 @@ function doInteract(){
 }
 
 function tryAttack(){
+  if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
   if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();

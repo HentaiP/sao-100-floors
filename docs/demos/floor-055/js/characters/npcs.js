@@ -115,9 +115,12 @@ function updateNPC(n,t,dt){
       }}
   }
   c.g.position.set(n.x,n.y,n.z);
+  if(distP>55&&!talking){ /* 遠距降級：跳過骨骼動畫與名牌（剔除在 loop） */
+    n.label.el.style.display="none";n.label.bubble.style.display="none";return;
+  }
   kernel.animateChar(c,t,dt);
   n.label.bubbleT-=dt;
-  kernel.placeLabel(n.label,n.x,n.y+2.10*(def.look.scale||1),n.z,40);
+  kernel.placeLabel(n.label,n.x,n.y+2.10*(def.look.scale||1),n.z,34);
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -303,6 +306,64 @@ addNPC({id:"yuri",name:"悠里",role:"偵察兵 · 剛回城",fac:"攻略組",
    "白天牠睡得很沉，採水晶錠要輕手輕腳。夜裡？夜裡那是牠的主場，冰凍吐息掃過來，盾都結霜。",
    "我先去浴場了。西北邊那間，雪原回來的人都去那報到。"]});
 
+
+/* ---- 人口填充（2026-12-23）：巡邏隊/商隊搬運/路人，既有 figure 換裝 ---- */
+addNPC({id:"patrol1",name:"巡邏兵・凱",role:"血盟騎士團 · 大道巡邏",fac:"血盟騎士團",
+  x:-30,z:6,yaw:1.57,mode:"guard",weapon:"spear",shield:[0xe8e2d4,0xa51f1c],pace:1.7,
+  look:mix(KOB,{helm:true,skin:kernel.SKIN[0],scale:1.03,hair:0x3a2c1c,eyes:0x3a2c1c,seed:201}),
+  route:[[-34,6,2],[30,6,2],[30,9.5,1],[-34,9.5,2]],
+  greet:"大道巡邏中，閒人靠邊。",
+  lines:["巡邏路線從西門到東門，一天八趟。格朗札姆的治安，就是這樣走出來的。",
+   "夜裡大道歸我們管。商隊敢走夜路去帕尼，一半是因為君主倒了，一半是因為我們在巡。"]});
+addNPC({id:"patrol2",name:"巡邏兵・凜",role:"血盟騎士團 · 大道巡邏",fac:"血盟騎士團",
+  x:26,z:9.5,yaw:-1.57,mode:"guard",weapon:"sword",pace:1.7,
+  look:mix(KOB,{hair:0x24304a,ponytail:true,skin:kernel.SKIN[3],eyes:0x2e4a6e,seed:203}),
+  route:[[30,9.5,2],[-34,9.5,2],[-34,6,1],[30,6,2]],
+  greet:"巡邏中。有事找東門守衛妮雅。",
+  lines:["跟凱錯開半條大道巡邏，這樣整條路隨時有人看著。",
+   "訓練場的里歐說他想跟巡邏隊，教官說先把第三劍練好再說。"]});
+addNPC({id:"porter1",name:"搬運工・阿石",role:"商隊 · 搬運",fac:"商隊",
+  x:-16,z:13,yaw:1.57,mode:"carry",carryCrate:true,pace:1.85,
+  look:{coat:0x7a6a4e,trim:0x2c4a7e,plate:false,hair:0x1e1410,skin:kernel.SKIN[1],cap:0x4a3a2c,pants:0x3e362a,style:"porter",eyes:0x3a2c1c,seed:211},
+  route:[[-16,13,2],[8,12.5,1],[18,13.5,3],[8,12.5,1]],
+  greet:"借過，這箱是上帕尼的貨。",
+  lines:["嘉蓮的貨一箱接一箱，我們搬運的腿都快不是自己的了。",
+   "重鍛鋼、乾糧、結晶——上帕尼的貨比下來的多，樓上那村子冬天難熬。"]});
+addNPC({id:"porter2",name:"搬運工・小滿",role:"商隊 · 搬運",fac:"商隊",
+  x:14,z:15,yaw:-1.57,mode:"carry",carryCrate:true,pace:1.8,
+  look:{coat:0x8a5a3a,trim:0xd8a84e,plate:false,hair:0x4a2c1c,ponytail:true,skin:kernel.SKIN[3],pants:0x4a3a30,style:"porter",eyes:0x5a3a1e,seed:213},
+  route:[[18,13.5,2],[-14,14,2],[-18,12,3],[-14,14,1]],
+  greet:"小心腳下，箱子很重！",
+  lines:["米洛一天搬十幾趟，我跟他比賽，輸的請食堂燉肉。",
+   "等存夠柯爾，我想買把自己的劍，不用再搬箱子了。"]});
+addNPC({id:"citizen1",name:"居民・老周",role:"圈內生活區 · 居民",fac:"居民",
+  x:-6,z:22,yaw:0.6,mode:"idle",pace:1.25,
+  look:{coat:0x5a6258,trim:0xc8b898,plate:false,hair:0x8a8d90,beard:0x7a7d80,old:true,skin:kernel.SKIN[1],pants:0x3c4038,style:"porter",eyes:0x4a4a42,seed:221},
+  route:[[-6,22,9],[4,24,7],[-12,18,8],[0,16,6]],
+  greet:"今天的風，帶著鍛爐味啊。",
+  lines:["我在格朗札姆住了大半輩子——我是說，在這層待得夠久了。鋼鐵塔的影子，就是這座城的鐘。",
+   "年輕人都想上前線。活著回來的人，都先去艾瑪那裡吃一碗燉肉。"]});
+addNPC({id:"citizen2",name:"居民・芽衣",role:"圈內生活區 · 居民",fac:"居民",
+  x:10,z:21,yaw:-0.8,mode:"idle",pace:1.4,
+  look:{coat:0x7a5a6e,trim:0xe8dcc2,plate:false,hair:0x2a1c24,longHair:true,skin:kernel.SKIN[3],pants:0x46384a,sash:0xe8dcc2,style:"dress",eyes:0x4a2e4e,seed:223},
+  route:[[10,21,7],[-2,23,6],[6,17,8],[14,19,5]],
+  greet:"要去旅店嗎？艾瑪姐的燉肉快好了。",
+  lines:["鋼鐵旅店幫工，順便在廣場買菜。格朗札姆的日常，就是鍛爐聲和巡邏隊的腳步聲。",
+   "帕尼的村民冬天會下來長租，他們說樓上的風更冷。我是不信的。"]});
+addNPC({id:"apprentice",name:"學徒・鐵生",role:"鍛爐巷 · 鍛造學徒",fac:"鍛爐巷",
+  x:-27,z:17,yaw:2.2,mode:"carry",carryCrate:true,pace:1.6,
+  look:{coat:0x4e3e30,trim:0x8c5a2e,plate:false,hair:0x1c120a,skin:kernel.SKIN[2],gloves:0x5a4030,pants:0x33291e,style:"smith",eyes:0x3a2412,seed:231},
+  route:[[-27,17,3],[-33,13,2],[-24,12,4],[-30,16,2]],
+  greet:"師傅說，搬鋼也是修行。",
+  lines:["布洛克師傅的學徒。每天搬鋼、拉風箱、挨罵，偶爾能摸到錘子。",
+   "重鍛鋼的火候看顏色，師傅說我還差三年。三年就三年，我等得起。"]});
+addNPC({id:"dda_patrol",name:"盤查哨兵・洛",role:"神聖龍聯合 · 盤查哨",fac:"神聖龍聯合",
+  x:-17,z:-6,yaw:0.4,mode:"guard",weapon:"spear",shield:[0x2c4066,0xc8d6ea],pace:1.5,
+  look:mix(DDA,{helm:true,skin:kernel.SKIN[0],scale:1.04,hair:0x1c2230,eyes:0x22345a,seed:241}),
+  route:[[-17,-6,6],[-11,-11,5],[-18,-12,6]],
+  greet:"盤查哨。貨物登記，謝謝配合。",
+  lines:["凡斯長官的副手。查貨是工作，查動向……那是長官的事，我只管箱子。",
+   "血盟的巡邏隊跟我們錯開走，兩邊都省事。這叫默契，不叫交情。"]});
 
 /* NPC brain */
 chatLines = [

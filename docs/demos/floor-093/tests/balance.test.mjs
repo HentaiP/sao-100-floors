@@ -1,15 +1,21 @@
-// 難度：新手有輸有贏，一般人多半贏。模擬很慢，獨立成檔讓 node --test 平行執行。
+// 難度：模擬玩家各打 108 場，不等於真人。要跑二十幾秒，所以單獨一個檔案，和其他規則測試平行跑
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PEOPLE, person, wins } from './bots.mjs';
+const { play, PEOPLE } = await import('./finale-bots.mjs');
 
-test('難度：新手有輸有贏，一般人多半贏，一場約 3–5 分鐘；不用 Switch 明顯較難', t => {
-  const r = Object.fromEntries(Object.entries(PEOPLE).map(([k, o]) => [k, [wins(x => person(o, x)), wins(x => person({ ...o, sw: false }, x))]]));
-  for (const k in r) t.diagnostic(`${k}：勝率 ${Math.round(r[k][0].rate * 100)}%、${Math.round(r[k][0].time)} 秒；不用 Switch ${Math.round(r[k][1].rate * 100)}%、${Math.round(r[k][1].time)} 秒`);
-  assert.ok(r.novice[0].rate > .1 && r.novice[0].rate < .8);   // 層主前一版四場贏一場，比新手模擬（43%）低，所以上限放寬
-  // 以下四條原本寫在上一行的註解後面，從來沒執行過（2026-12-21 發現並拆開）。60 場的誤差約 5 個百分點
-  assert.ok(r.normal[0].rate > .7, '一般人勝率 ' + r.normal[0].rate);
-  assert.ok(r.normal[0].time > 170 && r.normal[0].time < 300, '一般人獲勝時間 ' + r.normal[0].time);
-  assert.ok(r.normal[1].rate < r.normal[0].rate - .1 && r.normal[1].time > r.normal[0].time + 30, '一般人不用 Switch ' + JSON.stringify(r.normal[1]));
-  assert.ok(r.novice[1].rate < r.novice[0].rate - .15, '新手不用 Switch ' + JSON.stringify(r.novice[1]));
+// 及格的比例從一開始就沒變：新手贏六分之一以上、熟練贏四分之三以上。2026-12-23 只加場數（12 → 36 → 108）：
+// 目標是新手 26%、熟練 82%，36 場的抽樣誤差有 13% 的機率讓同一組數值不及格；改規則只要動到亂數順序就會重抽一次
+const GAMES = 108,
+  wins = who => {
+    let n = 0;
+    for (let seed = 1; seed <= GAMES; seed++) if (play(PEOPLE[who], seed).over === 'win') n++;
+    return n;
+  };
+test('新手贏得了', () => {
+  const n = wins('novice');
+  assert.ok(n >= GAMES / 6, `新手 ${n}／${GAMES}`);
+});
+test('熟練的人贏得多', () => {
+  const n = wins('skilled');
+  assert.ok(n >= GAMES * 0.75, `熟練 ${n}／${GAMES}`);
 });

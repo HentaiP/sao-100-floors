@@ -34,7 +34,15 @@ function updateDragon(t,dt){
     if(dist>52||kernel.player.hp<=0){d.state="idle";d.hp=Math.min(d.maxHp,d.hp+d.maxHp*0.25);}
     var toP=Math.atan2(dx,dz);
     d.yaw=kernel.angLerp(d.yaw,toP,dt*(d.breath>0?0.55:1.5));
-    if(d.breath>0){
+    if(d.breathWarn>0){ /* 吐息前搖：地面扇形預警（2026-12-23 比照君主補預警） */
+      d.breathWarn-=dt;
+      if(d.teleFan){d.teleFan.visible=true;
+        d.teleFan.position.set(d.x,0.14,d.z);
+        d.teleFan.rotation.set(-Math.PI/2,0,d.yaw-Math.PI/2);
+        d.teleFan.material.opacity=0.24+Math.sin(t*14)*0.1;}
+      if(d.breathWarn<=0){d.breath=2.1;kernel.sfx("breath");
+        if(d.teleFan)d.teleFan.visible=false;}
+    }else if(d.breath>0){
       d.breath-=dt;
       var facing=Math.abs(kernel.angDiff(d.yaw,toP))<0.42;
       if(facing&&dist<17&&dist>3)d.breathHit=(d.breathHit||0)+dt;
@@ -48,16 +56,23 @@ function updateDragon(t,dt){
         var sp=dist>20?5.6:3.6;
         d.x+=Math.sin(d.yaw)*sp*dt;d.z+=Math.cos(d.yaw)*sp*dt;d.speed=sp;
         d.x=kernel.clamp(d.x,kernel.NEST.x-30,kernel.NEST.x+34);d.z=kernel.clamp(d.z,kernel.NEST.z-30,kernel.NEST.z+30);
-        if(d.atkCd<=0&&dist>8&&dist<19){d.breath=2.1;d.atkCd=kernel.rr(4.5,7);kernel.sfx("breath");}
+        if(d.atkCd<=0&&dist>8&&dist<19){d.breathWarn=0.85;d.atkCd=kernel.rr(4.5,7);kernel.sfx("dragon");}
       }else if(d.atkCd<=0){
-        d.atkCd=kernel.rr(1.7,2.5);d.claw=1;d.windup=0.42;kernel.sfx("dragon");
+        d.atkCd=kernel.rr(1.7,2.5);d.claw=1;d.windup=0.78;kernel.sfx("dragon"); /* 前搖拉長配合預警圈 */
       }
     }
     if(d.windup>0){d.windup-=dt;
-      if(d.windup<=0){kernel.shake=Math.max(kernel.shake,0.45);kernel.sfx("slam");
+      if(d.teleClaw){d.teleClaw.visible=true;d.teleClawRing.visible=true;
+        d.teleClaw.position.set(d.x,0.13,d.z);d.teleClawRing.position.set(d.x,0.15,d.z);
+        d.teleClaw.material.opacity=0.2+Math.sin(t*16)*0.09;}
+      if(d.windup<=0){if(d.teleClaw){d.teleClaw.visible=false;d.teleClawRing.visible=false;}
+        kernel.shake=Math.max(kernel.shake,0.45);kernel.sfx("slam");
         kernel.burst(kernel.player.pos.x,0.6,kernel.player.pos.z,20,0xdcecf6,5,3);
         if(dist<8.6)kernel.damagePlayer(1150*kernel.rr(0.85,1.15),d.x,d.z,"白龍爪擊");}}
   }
+  if(d.state!=="fight"){d.breathWarn=0;
+    if(d.teleFan)d.teleFan.visible=false;
+    if(d.teleClaw){d.teleClaw.visible=false;d.teleClawRing.visible=false;}}
   if(d.claw>0)d.claw=Math.max(0,d.claw-dt*1.5);
   /* pose */
   var sleep=d.state==="sleep"?1:0;
@@ -125,7 +140,7 @@ export async function init(context) {
 
 /* ============ X'rphan the White Wyrm ============ */
 kernel.dragon = {x:kernel.NEST.x-1.5,z:kernel.NEST.z,yaw:1.9,hp:46000,maxHp:46000,state:"sleep",t:0,atkCd:3,
-  breath:0,stagger:0,dead:0,phase:0,speed:0,wing:0,headYaw:0};
+  breath:0,breathWarn:0,stagger:0,dead:0,phase:0,speed:0,wing:0,headYaw:0};
 
 (function(){
   var g=new kernel.THREE.Group();g.position.set(kernel.dragon.x,0,kernel.dragon.z);kernel.scene.add(g);
@@ -260,6 +275,16 @@ kernel.dragon = {x:kernel.NEST.x-1.5,z:kernel.NEST.z,yaw:1.9,hp:46000,maxHp:4600
   head.add(breath);
   kernel.dragon.rig={g:g,body:body,neck:neck,neckSegs:neckSegs,head:head,jaw:jaw,legs:legs,
     wings:wings,tailSegs:tailSegs,breath:breath};
+  /* 地面預警：爪擊圈（r8.6=實際判定）+ 吐息扇形（r17/半角0.42=實際判定） */
+  (function(){
+    var mk=function(geo,color,op){
+      var m=new kernel.THREE.Mesh(geo,new kernel.THREE.MeshBasicMaterial({color:color,
+        transparent:true,opacity:op,depthWrite:false,side:kernel.THREE.DoubleSide}));
+      m.rotation.x=-Math.PI/2;m.visible=false;m.renderOrder=3;kernel.scene.add(m);return m;};
+    kernel.dragon.teleClaw=mk(new kernel.THREE.CircleGeometry(8.6,40),0x3ec8e8,0.22);
+    kernel.dragon.teleClawRing=mk(new kernel.THREE.RingGeometry(8.25,8.6,40),0x9fe8ff,0.85);
+    kernel.dragon.teleFan=mk(new kernel.THREE.CircleGeometry(17,30,-0.42,0.84),0x3ec8e8,0.26);
+  })();
   kernel.dragon.label=kernel.makeLabel("白龍 X'rphan","野外 Boss · 夜行性",true);
   kernel.dragon.col=kernel.solid(kernel.dragon.x,kernel.dragon.z,5.4,6.4,0,6);
 })();

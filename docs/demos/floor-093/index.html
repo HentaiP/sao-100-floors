@@ -2,77 +2,186 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1420">
 <link rel="icon" href="data:,">
-<title>第 93 層：未至黎明的夜天使（機制原型）</title>
-<!-- 第 93 層守層戰的機制原型。規則在 rules/，場景在 zones/、scene/、models/，介面在 ui/。全部由程式產生，沒有外部素材。 -->
+<title>第 93 層：未曉櫻庭與守誓騎士城</title>
+<!-- 第 93 層：守誓騎士城、櫻並木道、櫻花山、眠櫻庭。程式怎麼分工見同資料夾的 README.md -->
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js" } }
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }
 </script>
+<!-- 要先抓的檔：由 tests/tools/preload.mjs 產生，不要手改 -->
+<link rel="modulepreload" href="./ui/phone.mjs">
+<link rel="modulepreload" href="./boss/rules/crew.mjs">
+<link rel="modulepreload" href="./boss/rules/config.mjs">
+<link rel="modulepreload" href="./boss/rules/finale.mjs">
+<link rel="modulepreload" href="./rules/config.mjs">
+<link rel="modulepreload" href="./rules/skills.mjs">
+<link rel="modulepreload" href="./touch/touch.js">
+<link rel="modulepreload" href="./ui/text.mjs">
+<link rel="modulepreload" href="./ui/i18n.mjs">
+<link rel="modulepreload" href="./i18n/zh-Hant.mjs">
+<link rel="modulepreload" href="./i18n/en.mjs">
+<link rel="modulepreload" href="./game.mjs">
+<link rel="modulepreload" href="../../shared/dynres/dynres.js">
+<link rel="modulepreload" href="../../shared/sky/sky-render.js">
+<link rel="modulepreload" href="../../shared/sky/sky-core.js">
+<link rel="modulepreload" href="./boss/hud.mjs">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js">
+<link rel="modulepreload" href="./ui/settings.mjs">
+<link rel="modulepreload" href="./ui/input.mjs">
+<link rel="modulepreload" href="./audio/heavy-sfx.mjs">
+<link rel="modulepreload" href="./audio/band.mjs">
+<link rel="modulepreload" href="./audio/sound.mjs">
+<link rel="modulepreload" href="./audio/stage-music.mjs">
+<link rel="modulepreload" href="./audio/context.mjs">
+<link rel="modulepreload" href="./fx/flash.mjs">
+<link rel="modulepreload" href="./boss/rules/combat.mjs">
+<link rel="modulepreload" href="./sky/variants.mjs">
+<link rel="modulepreload" href="./fx/pace.mjs">
+<link rel="modulepreload" href="./ui/walk-hud.mjs">
+<link rel="modulepreload" href="./core/skill-fx.mjs">
+<link rel="modulepreload" href="./zones/index.mjs">
+<link rel="modulepreload" href="./scene/far-land.mjs">
+<link rel="modulepreload" href="./core/fighter.mjs">
+<link rel="modulepreload" href="./core/env.mjs">
+<link rel="modulepreload" href="./ui/oath.mjs">
+<link rel="modulepreload" href="./core/hero.mjs">
+<link rel="modulepreload" href="./core/oath.mjs">
+<link rel="modulepreload" href="./ui/menu.mjs">
+<link rel="modulepreload" href="../../shared/aincrad-ui/menu.js">
+<link rel="modulepreload" href="./ui/hud.mjs">
+<link rel="modulepreload" href="./boss/rules/arts.mjs">
+<link rel="modulepreload" href="./boss/rescue.mjs">
+<link rel="modulepreload" href="./boss/rules/base.mjs">
+<link rel="modulepreload" href="../../shared/audio/synth/synth.mjs">
+<link rel="modulepreload" href="../../shared/audio/synth/score-player.mjs">
+<link rel="modulepreload" href="./boss/rules/player.mjs">
+<link rel="modulepreload" href="./boss/rules/captain.mjs">
+<link rel="modulepreload" href="./boss/rules/mates.mjs">
+<link rel="modulepreload" href="./boss/rules/tools.mjs">
+<link rel="modulepreload" href="./boss/rules/strikes.mjs">
+<link rel="modulepreload" href="./boss/rules/harm.mjs">
+<link rel="modulepreload" href="../../shared/sword-trail/sword-trail.js">
+<link rel="modulepreload" href="./core/math.mjs">
+<link rel="modulepreload" href="./core/strike-fx.mjs">
+<link rel="modulepreload" href="./models/fighter.mjs">
+<link rel="modulepreload" href="./core/motion.mjs">
+<link rel="modulepreload" href="./models/captain.mjs">
+<link rel="modulepreload" href="./models/captain-armour.mjs">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js">
+<link rel="modulepreload" href="./models/arms.mjs">
+<link rel="modulepreload" href="./models/corin.mjs">
+<link rel="modulepreload" href="./rules/events.mjs">
+<link rel="modulepreload" href="./boss/rules/seek.mjs">
+<link rel="modulepreload" href="./core/seek.mjs">
+<link rel="modulepreload" href="../../shared/sword-trail/trail-core.js">
+<link rel="modulepreload" href="./core/aurora.mjs">
+<link rel="modulepreload" href="./core/joints.mjs">
+<link rel="modulepreload" href="./models/head.mjs">
+<link rel="modulepreload" href="./models/captain-forge.mjs">
+<link rel="modulepreload" href="./models/armour-kit.mjs">
+<link rel="modulepreload" href="./models/captain-face.mjs">
+<link rel="modulepreload" href="./models/captain-hair.mjs">
+<link rel="modulepreload" href="./models/captain-paint.mjs">
+<link rel="modulepreload" href="./models/art-atlas.mjs">
+<link rel="modulepreload" href="./models/captain-locks.mjs">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js">
+<link rel="preload" as="fetch" crossorigin href="./sky/floor-093.json">
+<link rel="modulepreload" href="./zones/castle.mjs">
+<link rel="preload" as="fetch" crossorigin href="../../shared/sky/data/bsc5.bin">
+<link rel="preload" as="fetch" crossorigin href="../../shared/sky/data/eclipses.json">
+<link rel="preload" as="fetch" crossorigin href="../../shared/sky/data/dome-heights.json">
+<link rel="modulepreload" href="./core/walk-zone.mjs">
+<link rel="modulepreload" href="./scene/castle-map.mjs">
+<link rel="modulepreload" href="./scene/castle-scene.mjs">
+<link rel="modulepreload" href="./models/guards.mjs">
+<link rel="modulepreload" href="./models/smith.mjs">
+<link rel="modulepreload" href="./scene/petals.mjs">
+<link rel="modulepreload" href="./core/petal-amount.mjs">
+<link rel="modulepreload" href="./road/duel.mjs">
+<link rel="modulepreload" href="./core/clash.mjs">
+<link rel="modulepreload" href="./core/poses.mjs">
+<link rel="modulepreload" href="./core/fx.mjs">
+<link rel="modulepreload" href="./core/dispose.mjs">
+<link rel="modulepreload" href="./core/props.mjs">
+<link rel="modulepreload" href="./core/steady.mjs">
+<link rel="modulepreload" href="./scene/far-hill.mjs">
+<link rel="modulepreload" href="./core/build.mjs">
+<link rel="modulepreload" href="./models/folk.mjs">
+<link rel="modulepreload" href="./core/rebound.mjs">
+<link rel="modulepreload" href="./models/poses.mjs">
+<link rel="modulepreload" href="./road/shade.mjs">
+<link rel="modulepreload" href="./road/moves.mjs">
+<link rel="modulepreload" href="./scene/mountain-map.mjs">
+<link rel="modulepreload" href="./models/hair.mjs">
+<link rel="modulepreload" href="./models/knight-parts.mjs">
+<link rel="modulepreload" href="./field/trail.mjs">
+<script type="application/json" id="ahead">["./zones/avenue.mjs","./road/shade-view.mjs","./road/armour.mjs","./road/avenue.mjs","./road/armour-strike.mjs","./road/armour-look.mjs","./models/knights.mjs","./models/knights/cherry.mjs","./models/knights/petal.mjs","./models/knights/crown.mjs","./models/knights/heron.mjs","./models/knights/wing.mjs","./models/knights/moon.mjs","./boss/court.mjs","./boss/poses/court-poses.mjs","./zones/court.mjs","./boss/events.mjs","./boss/wrap.mjs","./boss/feel.mjs","./boss/lens.mjs","./boss/lunge.mjs","./boss/ward.mjs","./boss/frame.mjs","./boss/fx/nest.mjs","./boss/rig.mjs","./boss/marks.mjs","./boss/blade.mjs","./boss/declutter.mjs","./boss/opening.mjs","./boss/last-act.mjs","./boss/fx/arts-fx.mjs","./boss/fx/anti-angel.mjs","./boss/fx/double.mjs","./boss/fx/duel-fx.mjs","./boss/fx/even-petals.mjs","./boss/fx/ghost-fx.mjs","./boss/fx/gust.mjs","./boss/fx/scatter.mjs","./boss/fx/reform.mjs","./boss/fx/item-fx.mjs","./boss/fx/slit.mjs","./boss/fx/trio.mjs","./boss/fx/thirteen-fx.mjs","./boss/fx/weight.mjs","./boss/poses/poses.mjs","./boss/court-scene.mjs","./boss/wall.mjs","./models/sleeper.mjs","./boss/last-props.mjs","./boss/fx/ascend.mjs","./boss/fx/aurora-river.mjs","./boss/fx/flower-fall.mjs","./scene/court-scene.mjs","./boss/poses/thirteen.mjs","./boss/poses/arts-pose.mjs","./zones/mountain.mjs","./field/wild.mjs","./field/golem.mjs","./scene/mountain-scene.mjs","./models/beasts.mjs","./models/golem.mjs","./models/crawlers.mjs","./models/wolf.mjs","./core/kick.mjs","./models/beast-steps.mjs"]</script>
+<!-- 要先抓的檔到這裡 -->
 <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 <link rel="stylesheet" href="./ui/hud.css">
+<link rel="stylesheet" href="./touch/touch.css">
+<link rel="stylesheet" href="./ui/world.css">
 </head>
 <body>
+<div id="dusk" hidden></div>
 <div id="hud" hidden>
-  <div id="boss" class="hud"><div class="name" data-hud="boss-title" data-i18n="boss.name">未至黎明的夜天使</div><div class="pips"><b></b><b></b><b></b></div><div class="bar" data-hud="boss-bar"><i></i></div></div>
+  <div id="top" class="hud" hidden><span id="where"></span><div id="way"><i></i></div></div>
+  <div id="boss" class="hud"><div class="name" data-i18n="boss.name"></div><div class="pips"><b></b><b></b><b></b><b></b></div><div class="bar"><i></i></div></div>
   <div id="team" class="hud">
-    <div class="unit me"><span class="who" data-i18n="hud.you">你</span><div class="bar" id="pBar" data-hud="player-bar"><i></i></div><span class="info" id="pState"></span></div>
-    <div class="unit"><span class="who" data-i18n="hud.ally">隊友</span><div class="bar" id="aBar" data-hud="ally-bar"><i></i></div><span class="info" id="aState"></span></div>
+    <div class="unit me"><span class="who" data-i18n="hud.you"></span><div class="bar" id="pBar"><i></i></div><span class="vow" id="vow" hidden></span><span class="info" id="pState"></span></div>
+    <div class="unit ally"><span class="who" data-i18n="hud.ally"></span><div class="bar" id="aBar"><i></i></div><span class="info" id="aState"></span></div>
   </div>
-  <div id="sw" class="hud off" data-hud="switch"><kbd>Q</kbd> Switch<div class="bar"><i></i></div></div>
-  <div id="skills" class="hud" data-hud="skills"></div>
-  <div id="mark" class="hud mark" hidden data-hud="mark"><span></span><div class="bar"><i></i></div></div>
-  <div id="nums" data-hud="parry-timing"></div>
+  <div id="sw" class="hud off"><kbd>Q</kbd> Switch<div class="bar"><i></i></div></div>
+  <div id="ask" class="hud" hidden></div>
+  <div id="skills" class="hud"></div>
+  <div id="hint" class="hud"></div>
+  <div id="mark" class="hud mark" hidden><span></span><div class="bar"><i></i></div></div>
+  <div id="nums"></div>
 </div>
 <div id="hurt" class="hud" aria-hidden="true"></div>
-<div id="msg" class="hud off" role="status" aria-live="polite" data-hud="message"><strong></strong><span></span></div>
+<div id="msg" class="hud off" role="status" aria-live="polite"><strong></strong><span></span></div>
 <div id="fps" class="hud" aria-hidden="true"></div>
-<div id="badge" class="hud" data-hud="prototype-badge" data-i18n="page.badge">機制原型</div>
+<div id="badge" class="hud" data-i18n="page.badge"></div>
+<div id="black"></div><div id="loading" class="hud" role="status" hidden data-i18n="w.loading"></div>
 
 <section id="start" class="sheet" aria-labelledby="startTitle">
-  <h1 id="startTitle" data-i18n="boss.name">未至黎明的夜天使</h1>
-  <p><span data-i18n="floor.name">第 93 層：未曉櫻庭與守誓騎士城</span>・<span data-i18n="zone.court">眠櫻庭</span>。<span data-i18n="title.lead"></span></p>
-  <h3 data-i18n="about.heading">關於這個原型</h3>
-  <p data-i18n="about.lead"></p>
-  <ul><li data-i18n="about.item1"></li><li data-i18n="about.item2"></li><li data-i18n="about.item3"></li><li data-i18n="about.item4"></li><li data-i18n="about.item5"></li><li data-i18n="about.models"></li></ul>
+  <h1 id="startTitle" data-i18n="w.title"></h1>
+  <p data-i18n="w.lead"></p>
   <table><tbody>
     <tr><th data-i18n="help.move"></th><td data-i18n="help.moveKeys"></td><th data-i18n="help.dodge"></th><td data-i18n="help.dodgeKeys"></td></tr>
     <tr><th data-i18n="help.attack"></th><td data-i18n="help.attackKeys"></td><th data-i18n="help.guard"></th><td data-i18n="help.guardKeys"></td></tr>
     <tr><th data-i18n="help.switch"></th><td data-i18n="help.switchKeys"></td><th data-i18n="help.other"></th><td data-i18n="help.otherKeys"></td></tr>
   </tbody></table>
-  <table><thead><tr><th data-i18n="help.movesHead"></th><th data-i18n="help.tellHead"></th><th data-i18n="help.howHead"></th></tr></thead><tbody id="moveRows"></tbody></table>
-  <table><tbody id="skillRows"></tbody></table>
-  <p data-i18n="help.note"></p>
-  <p id="touch" data-i18n="error.touch" hidden></p>
-  <div class="row"><button id="go" class="primary" disabled data-i18n="title.loading">載入中…</button><button id="openSettings" data-i18n="title.settings">設定</button></div>
+  <details><summary data-i18n="w.moves"></summary>
+    <table><thead><tr><th data-i18n="help.movesHead"></th><th data-i18n="help.tellHead"></th><th data-i18n="help.howHead"></th></tr></thead><tbody id="moveRows"></tbody></table>
+    <table><tbody id="skillRows"></tbody></table>
+    <p data-i18n="help.note"></p>
+  </details>
+  <details><summary data-i18n="w.about"></summary><ul><li data-i18n="w.about1"></li><li data-i18n="w.about2"></li><li data-i18n="w.about3"></li><li data-i18n="w.about4"></li><li data-i18n="about.item1"></li><li data-i18n="about.models"></li></ul></details>
+  <div class="row"><button id="go" class="primary" disabled data-i18n="title.loading"></button><button id="goRoad" disabled data-i18n="w.goRoad"></button><button id="goHill" disabled data-i18n="w.goHill"></button><button id="goCourt" disabled data-i18n="w.goCourt"></button><button id="goOath" disabled data-i18n="oath.open"></button><button id="openSettings" disabled data-i18n="title.settings"></button></div>
+  <!-- 站台發布時，沒有這種連結的頁面會被加上一顆固定在底部中央的回首頁按鈕（scripts/enrich_demos_seo.py），會蓋住手機的劍技鍵 -->
+  <p class="home"><a href="../../" data-i18n="w.home"></a></p>
 </section>
 
 <section id="end" class="sheet" aria-labelledby="endTitle" hidden>
   <h2 id="endTitle"></h2><p></p>
   <table><thead><tr><th data-i18n="result.move"></th><th data-i18n="result.count"></th><th data-i18n="result.avoid"></th><th data-i18n="result.guard"></th><th data-i18n="result.parry"></th><th data-i18n="result.hit"></th></tr></thead><tbody></tbody></table>
-  <div class="row"><button id="again" class="primary" data-i18n="result.again"></button><button id="copy" data-i18n="result.copy"></button></div>
+  <div class="row"><button id="again" class="primary" data-i18n="result.again"></button><button id="toRoad" data-i18n="w.toRoad"></button><button id="toCity" data-i18n="w.toCity"></button><button id="copy" data-i18n="result.copy"></button></div>
 </section>
 
+<dialog id="oath" class="sheet" aria-labelledby="oathTitle"></dialog>
 <dialog id="settings"></dialog>
 <div id="fail" hidden><p></p></div>
-
 <script type="module">
-// 先檢查 WebGL2 與裝置，再載入遊戲。載入失敗時顯示原因，不留白畫面。
-const fail = (msg, reload) => {
-  const f = document.getElementById('fail'); f.querySelector('p').textContent = msg; f.hidden = false;
-  if (reload && !f.querySelector('button')) { const b = document.createElement('button'); b.type = 'button'; b.textContent = MSG.reload; b.onclick = () => location.reload(); f.append(b); }
-};
-let saved = ''; try { saved = localStorage.getItem('f093.demo.prefs.v1') || ''; } catch {}
-const en = /[?&]lang=en\b/.test(location.search) || saved.includes('"lang":"en"');
-const MSG = en
-  ? { webgl: 'This browser does not support WebGL2, so the 3D view cannot be shown. Please use a recent Chrome, Edge, Firefox or Safari.', load: 'Failed to load: ', reload: 'Reload', touch: 'This prototype needs a keyboard and mouse. Please open it on a computer.' }
-  : { webgl: '這個瀏覽器不支援 WebGL2，無法顯示 3D 畫面。請改用新版的 Chrome、Edge、Firefox 或 Safari。', load: '載入失敗：', reload: '重新整理', touch: '這個原型需要鍵盤與滑鼠。手機與平板請改用電腦開啟。' };
-if (!document.createElement('canvas').getContext('webgl2')) fail(MSG.webgl);
-else {
-  // 只有觸控（沒有滑鼠）時，在標題畫面提醒需要鍵盤與滑鼠，但仍可開始
-  if (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches) { const t = document.getElementById('touch'); t.textContent = MSG.touch; t.hidden = false; }
-  import('./game.mjs').then(m => m.main()).catch(e => { console.error(e); fail(MSG.load + (e?.message || e), true); });
-}
+const fail = m => { const f = document.getElementById('fail'); f.querySelector('p').textContent = m; f.hidden = false; };
+try {
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('這個瀏覽器不支援 WebGL2，請改用新版的 Chrome、Edge、Firefox 或 Safari');
+  const { mountPhone } = await import('./ui/phone.mjs'), phone = await mountPhone(), { main } = await import('./game.mjs'), api = await main({ touch: phone?.touch ?? null }); phone?.bind(api);
+} catch (e) { console.error(e); fail('載入失敗：' + (e?.message || e)); }
 </script>
 </body>
 </html>

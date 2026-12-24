@@ -12,20 +12,21 @@
     "seams": 0
   },
   "atmosphere": {
-    "turbidity": 1.15,
+    "turbidity": 3.0,
     "rayleigh": 1.0,
-    "exposure": 1.02
+    "exposure": 0.92
   },
   "fog": {
     "density": 0.0022,
-    "horizonHaze": 0.45
+    "horizonHaze": 0.42
   },
   "clouds": {
-    "coverage": 0.46,
-    "density": 0.88,
+    "coverage": 0.58,
+    "density": 2.2,
     "speed": 1.25,
     "altitudeM": 1500,
-    "windDeg": 270
+    "windDeg": 270,
+    "color": "#8f99a4"
   },
   "weather": {
     "type": "clear",

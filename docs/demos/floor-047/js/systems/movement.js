@@ -19,7 +19,7 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!p.sitting){
+  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!p.sitting){ /* cineLock：Boss 演出中凍結移動輸入 */
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;

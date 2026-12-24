@@ -46,7 +46,7 @@ if(kernel.LOWPOWER){kernel.renderer.setPixelRatio(0.5);kernel.renderer.shadowMap
 
 kernel.scene = new kernel.THREE.Scene();
 
-kernel.scene.fog=new kernel.THREE.Fog(0xb8c4d0,55,230); // 城內霧 #B8C4D0 near55 far230，往雪原插值冷白 #DCEBF7/45/180
+kernel.scene.fog=new kernel.THREE.Fog(0xc7d9e8,55,230); // 城內霧與天空底色銜接，往雪原插值冷白 #DCEBF7/45/180
 
 kernel.camera = new kernel.THREE.PerspectiveCamera(55,1,0.1,900);
 

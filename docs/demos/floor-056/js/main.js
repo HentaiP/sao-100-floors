@@ -67,6 +67,7 @@ import * as m41 from './systems/camera.js';
 import * as m42 from './core/quality.js';
 import * as m43 from './ui/start.js';
 import * as m44 from './systems/loop.js';
+import * as m47 from './systems/boss-cinematic.js';
 import * as m45 from './characters/boss-colossus.js';
 import * as m46 from './systems/boss.js';
 
@@ -90,6 +91,7 @@ addEventListener('error', e => {
 // 共用模組（LINK START 登入、SAO VFX）先載入，失敗不擋場景。
 loadSharedModules(kernel, { floorNumber: 56, floorTitle: '帕尼村與巨樹古道' });
 
+modules.push(m47); // Boss 進場/擊殺演出（56）
 // 兩階段組裝：先註冊全部函數（等同原閉包函數提升），再依序初始化。
 for (const m of modules) m.register(kernel);
 for (const m of modules) await m.init(kernel);

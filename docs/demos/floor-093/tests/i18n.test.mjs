@@ -3,8 +3,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import zh from '../i18n/zh-Hant.mjs';
 import en from '../i18n/en.mjs';
+import '../ui/text.mjs';
 import { pickLang, fill, createI18n } from '../ui/i18n.mjs';
-import { CFG } from '../rules/combat.mjs';
+import { CFG } from '../boss/rules/combat.mjs';
 
 const vars = s => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
 
@@ -25,7 +26,7 @@ test('同一個鍵只定義一次（重複時後面的會蓋掉前面的，不�
 });
 
 test('每一招、每個劍技都有名稱', () => {
-  for (const k in CFG.moves) for (const p of ['move.', 'tell.', 'how.']) assert.ok(zh[p + k], p + k);
+  for (const k in CFG.moves) if (!CFG.moves[k].of) for (const p of ['move.', 'tell.', 'how.']) assert.ok(zh[p + k], p + k);
   for (const k in CFG.skills) { assert.ok(zh['skill.' + k], 'skill.' + k); assert.ok(zh['skillNote.' + k], 'skillNote.' + k); }
 });
 

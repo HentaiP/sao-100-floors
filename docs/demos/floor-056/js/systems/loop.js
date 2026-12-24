@@ -17,6 +17,7 @@ function loop(){
   let dt=Math.min(.05,realDt);last=nowMs;
   const rawDt=dt;
   if(kernel.hitstop>0){kernel.hitstop-=dt;dt*=.07}                 // impact freeze
+  if(kernel.bossCineSlowFactor)dt*=kernel.bossCineSlowFactor();    // Boss 擊殺演出慢動作
   kernel.perfTime+=dt;
   const time=kernel.perfTime;
   try{

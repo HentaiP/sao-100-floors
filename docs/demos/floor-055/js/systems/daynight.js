@@ -49,7 +49,7 @@ kernel.$("btnNight").addEventListener("click",function(){kernel.initAudio();if(!
 
 PAL = {
   day:{top:new kernel.THREE.Color(0x1f6bc1),mid:new kernel.THREE.Color(0x63a8e8),bot:new kernel.THREE.Color(0xdff2ff),
-    fog:new kernel.THREE.Color(0xb8c4d0),sun:new kernel.THREE.Color(0xfff0d8),sunI:1.8,hemiI:0.9,rimI:0.7,exp:1.12,
+    fog:new kernel.THREE.Color(0xc7d9e8),sun:new kernel.THREE.Color(0xfff0d8),sunI:1.8,hemiI:0.9,rimI:0.7,exp:1.12,
     sunPos:new kernel.V3(66,42,34),fogN:55,fogF:230},
   night:{top:new kernel.THREE.Color(0x0a1424),mid:new kernel.THREE.Color(0x16263c),bot:new kernel.THREE.Color(0x2a3444),
     fog:new kernel.THREE.Color(0x16202e),sun:new kernel.THREE.Color(0x9fc0e8),sunI:0.85,hemiI:0.3,rimI:0.5,exp:1.05,

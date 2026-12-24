@@ -11,7 +11,7 @@ export const BOSS_CFG = {
   title: "巴爾幹 · 熔爐競技場之主",
   credit: "原創 Boss（原著未描寫）· 概念先驅 @roblox01011 初稿",
   /* 競技場：迷宮塔熔爐附屬平台（塔門互動傳送進入），1 unit = 1 m */
-  arena: { x: 84, y: 48, z: 2, radius: 24, wallR: 25.4, wallH: 17 },
+  arena: { x: 84, y: 48, z: 2, radius: 26.5, wallR: 27.9, wallH: 17 }, // 2026-12-23 打磨擴大（外圈走道，機關/碰撞同步外移）
   entrance: { x: 99, z: 2 },          // 東峽谷迷宮塔門（既有互動點）
   returnPoint: { x: 95, z: 2 },       // 離開後回到塔門前
   /* 7 條血概念縮放：總血量 = 7 段 × 每段，UI 分段顯示 */
@@ -30,6 +30,9 @@ export const BOSS_CFG = {
     spray:  { windup: 0.85, recover: 0.9,  dmg: 1850, blobs: 7, blobR: 2.6, flight: 0.75, range: 19, fanHalf: 0.62 },
     summon: { windup: 1.05, recover: 1.2,  cap: 3, phase: 2, cd: 26 },
     vent:   { windup: 1.25, warn: 2.3,    dmg: 3300, safeR: 3.4 },
+    /* P3 全場熔雨（2026-12-23 新增）：落點圈全程預警、鐵砧圈安全，傷害保守 */
+    moltenRain: { windup: 1.5, recover: 1.3, dmg: 950, blobs: 14, blobR: 2.7,
+      fall: 0.85, cd: 26, phase: 3 },
   },
   minion: { hp: 4200, dmg: 920, speed: 3.7, windup: 0.72, range: 2.9, col: 1600 },
   /* 過熱循環：受擊/出招累積熱量 -> 狂暴（核心變白、加速）-> 熱浪排氣 -> 核心暴露冷卻窗口 */
@@ -54,9 +57,21 @@ export const BOSS_CFG = {
   /* 可控戰術物件（場景機關）：風箱冷卻 / 吊鉤重物 / 熔爐閥門 / 鑄錠堆 */
   gadgets: {
     bellows: { cd: 20, heatCut: 45, exposedExtend: 3.5, stagger: 0.9 },
-    load:    { dmg: 6500, radius: 4.6, stagger: 2.2, rehoist: 45 },
-    valve:   { cd: 24, dur: 4, dps: 2600, playerDps: 700, range: 13, fanHalf: 0.34 },
+    load:    { dmg: 5200, radius: 4.6, stagger: 2.2, rehoist: 45 }, // 占比微調 7.7%->6.2% 總血
+    valve:   { cd: 24, dur: 4, dps: 2300, playerDps: 700, range: 13, fanHalf: 0.34 },
     ingotPile: { hp: 1, col: 2400, healChance: 0.55, respawn: 50 },
+  },
+  /* 演出（2026-12-23）：進場運鏡/擊殺慢動作/死亡結算，純演出不改數值 */
+  presentation: {
+    introFirst: 5.2, introRepeat: 2.6,   // 進場運鏡秒數（重打縮短）
+    killSlowScale: 0.32, killSlowTime: 1.5, killCamTime: 2.4,
+    bgmDelayVictory: 5.2, bgmDelayDeath: 2.8, // BGM 延遲 crossfade（bossFightActive 保持）
+    threat: "「登記簿上寫好名字了嗎？——熔爐不退還任何人。」",
+  },
+  /* 競技場互動（2026-12-23）：熔渣柱/鍛爐餘燼增益點 */
+  arenaProps: {
+    slagPillar: { heatCut: 12, col: 800, respawn: 45 },
+    emberBuff: { dmgMul: 1.25, dur: 20, cd: 60 },
   },
   recordKey: "sao055-boss-ironlord",
 };

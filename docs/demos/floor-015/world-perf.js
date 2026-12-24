@@ -3,6 +3,7 @@
  *
  *  - createLightSlots      fixed number of point lights, so no light toggle recompiles shaders (§7, §11)
  *  - createInstanceCuller  per-instance view / size culling for map-wide static batches        (§4, §5)
+ *  - createSmallMeshCuller skips single props that cover only a few pixels                      (§5)
  *  - applyObliqueClip      water-plane clipping without renderer.clippingPlanes                (§11)
  *  - updateVisibleMatrices skips world-matrix work for hidden rigs                             (§12)
  *
@@ -224,6 +225,55 @@ export function createInstanceCuller(scene) {
         }
         entry.shownCount = c;
         im.count = c;
+      }
+    }
+  };
+}
+
+/* ----------------------------------------------------------------------------
+ * DISTANT SMALL MESHES
+ * -------------------------------------------------------------------------- */
+
+const MIN_MESH_RADIUS_PX = 4.5;
+
+/**
+ * Single props (tools, signs, small models) cost a draw call each even when they cover a handful of
+ * pixels across the gorge. Skips them through their layer mask, so `visible` stays free for game code.
+ */
+export function createSmallMeshCuller(scene, maxRadius = 6) {
+  const entries = [];
+  const seen = new WeakSet();
+  const c = new THREE.Vector3();
+  return {
+    entries,
+    scan() {
+      scene.traverse((o) => {
+        if (!o.isMesh || seen.has(o)) return;
+        seen.add(o);
+        if (o.isInstancedMesh || o.isBatchedMesh || !o.frustumCulled || o.material.isShaderMaterial) return;
+        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+        const s = o.geometry.boundingSphere;
+        if (!(s.radius * o.matrixWorld.getMaxScaleOnAxis() < maxRadius)) return;
+        entries.push({ o, s, mask: 0 });
+      });
+    },
+    cull(camera, viewportHeight) {
+      const e = camera.matrixWorld.elements;
+      const focal = camera.projectionMatrix.elements[5] * viewportHeight * 0.5;
+      const limit = (MIN_MESH_RADIUS_PX * MIN_MESH_RADIUS_PX) / (focal * focal);
+      for (let i = 0; i < entries.length; i++) {
+        const t = entries[i], { o } = t;
+        const m = o.matrixWorld.elements;
+        c.copy(t.s.center).applyMatrix4(o.matrixWorld);
+        const dx = c.x - e[12], dy = c.y - e[13], dz = c.z - e[14];
+        const r2 = t.s.radius * t.s.radius * Math.max(m[0] * m[0] + m[1] * m[1] + m[2] * m[2], m[4] * m[4] + m[5] * m[5] + m[6] * m[6]);
+        const small = r2 < (dx * dx + dy * dy + dz * dz) * limit;
+        if (small) {
+          if (o.layers.mask) { t.mask = o.layers.mask; o.layers.mask = 0; }
+        } else if (t.mask) {
+          if (!o.layers.mask) o.layers.mask = t.mask;
+          t.mask = 0;
+        }
       }
     }
   };

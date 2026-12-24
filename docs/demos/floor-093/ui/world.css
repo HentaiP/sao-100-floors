@@ -1,0 +1,71 @@
+/* 整合版多出來的版面。共用的在 docs/demos/floor-093/ui/hud.css 與 mobile/touch.css */
+#top { top: 14px; left: 50%; transform: translateX(-50%); width: min(520px, 62vw); text-align: center; text-shadow: 0 1px 3px #000; }
+#way { position: relative; height: 5px; margin-top: 6px; background: #ffffff26; border-radius: 3px; }
+#way i { position: absolute; inset: 0 auto 0 0; background: #f0b6c8; border-radius: 3px; } #way b { position: absolute; top: -3px; width: 3px; height: 11px; background: #9af3e6; }
+#hint { display: none; right: 20px; bottom: 22px; font-size: 13px; color: var(--dim); text-shadow: 0 1px 3px #000; } .walk #hint { display: block; }
+.walk #boss .pips, .walk #team .ally { display: none; }
+#msg { z-index: 2; } #black { position: fixed; inset: 0; background: #05080d; opacity: 0; pointer-events: none; z-index: 5; }
+/* 團長血條下方：被動「反天使」的十二格、她正在出的招 */
+#anti { display: flex; gap: 6px; justify-content: center; align-items: center; margin-top: 7px; font-size: 12.5px; line-height: 1.3; color: #a9bccb; text-shadow: 0 1px 3px #000; } #anti[hidden], .walk #anti, .walk #cast { display: none; } #anti b { font-weight: 600; letter-spacing: .08em; margin-right: 3px; } #anti em { font-style: normal; color: #9af3e6; margin-left: 3px; } #anti em:empty { display: none; }
+#anti i { width: 7px; height: 7px; transform: rotate(45deg); border: 1px solid rgba(165, 205, 220, .6); background: rgba(8, 13, 20, .7); transition: background .3s, box-shadow .3s; } #anti i.on { background: #b9fff2; border-color: #e6fffb; box-shadow: 0 0 9px 1px #6fe3d2; } #anti i.gone { background: #a98cff; border-color: #dcd0ff; box-shadow: 0 0 9px 1px #8f74e8; } #anti.lit b { color: #d9fff8; } #anti.lit em { font-weight: 700; font-size: 1.18em; color: #c9fff4; text-shadow: 0 0 10px #35d6bd, 0 1px 3px #000; } #anti.lit i { width: 9px; height: 9px; } .touch #anti.lit i { width: 8px; height: 8px; } #boss:has(#anti.lit) .bar { box-shadow: 0 0 0 1px rgba(150, 245, 226, .75), 0 0 18px 2px rgba(70, 220, 195, .55); } #boss:has(#anti.lit) .name { text-shadow: 0 0 12px #35d6bd, 0 1px 4px #000; }
+#anti.pop { animation: antiPop .7s ease-out; } @keyframes antiPop { 0% { transform: scale(1.35); filter: brightness(2.2); } 100% { transform: none; filter: none; } } #anti.broken { opacity: .5; } #anti.broken b { text-decoration: line-through; } #anti.broken em { color: #c9d3dd; } @media (prefers-reduced-motion: reduce) { #anti.pop { animation: none; } }
+#cast { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 5px; display: flex; gap: 9px; align-items: center; white-space: nowrap; font-size: 17px; opacity: 0; transition: opacity .16s; text-shadow: 0 1px 4px #000; } #cast.on { opacity: 1; } #cast strong { font-weight: 600; letter-spacing: .06em; color: #cffaf2; } #cast.heavy strong { color: #ffb0ba; } #cast em { font-style: normal; font-size: 14px; color: #d5dee7; } #cast em:empty { display: none; }
+#cast span { display: flex; gap: 5px; } #cast span:empty { display: none; } #cast span i { width: 8px; height: 8px; border-radius: 50%; border: 1px solid #8fd8cc; } #cast span i.big { width: 11px; height: 11px; border-color: #ff9fae; } #cast span i.done { opacity: .35; background: #8fd8cc; } #cast span i.now { background: #b9fff2; box-shadow: 0 0 8px #6fe3d2; } #cast span i.now.big { background: #ff9fae; box-shadow: 0 0 9px #ff7f8f; }
+body.play:not(.walk):not(.touch) #msg { top: max(17vh, 160px); } @media (max-width: 1180px) { body.play:not(.walk):not(.touch) #msg { top: max(17vh, 176px); } body.play:not(.walk):not(.touch) #team { top: 104px; } }      /* 讓出招式名稱那一列 */
+#loading { inset: auto 0 12vh; text-align: center; color: var(--dim); z-index: 6; }
+#skills div.copied { overflow: visible; outline: 2px solid #ff9fc0; box-shadow: 0 0 14px #ff7fae; }
+#skills div.copied::after { content: var(--copied); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: #ffc2d6; text-shadow: 0 1px 3px #000; }
+details { margin: 0 0 12px; } summary { cursor: pointer; color: var(--petal); padding: 4px 0; }
+/* 落櫻斬教學：連續兩次沒閃開才出現，標在玩家身旁 */
+#lead { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; } #lead[hidden], #lead b[hidden], .walk #lead { display: none; }
+#lead b { position: absolute; width: 46px; height: 60px; margin: -30px 0 0 -23px; background: #ffd9e5; clip-path: polygon(62% 0, 100% 0, 42% 50%, 100% 100%, 62% 100%, 0 50%); filter: drop-shadow(0 0 7px #ff7fae); animation: leadGo .42s ease-in-out infinite alternate; }
+#lead .left { left: -92px; } #lead .right { left: 92px; rotate: 180deg; } #lead .back { top: 104px; rotate: -90deg; } @keyframes leadGo { from { transform: translateX(5px); } to { transform: translateX(-7px); } }
+#lead span { position: absolute; top: 60px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 19px; font-weight: 600; color: #fff; padding: 2px 12px 3px; border-radius: 8px; background: rgba(8, 13, 20, .66); text-shadow: 0 1px 3px #000; } @media (prefers-reduced-motion: reduce) { #lead b { animation: none; } }
+/* 立誓：HP 下方的誓約名、門柱旁的提示、面板 */
+.unit .vow { grid-column: 1 / 3; grid-row: 2; justify-self: start; font-size: 12px; line-height: 1.5; color: var(--aurora); white-space: nowrap; padding-right: 8px; border-radius: 3px; background: rgba(8, 13, 20, .62); } .unit .vow + .info { grid-row: 2; }
+.unit .vow::before { content: ''; display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 2px; transform: rotate(45deg); background: currentColor; } .unit .vow.bad { color: #ff7f72; }
+#ask { left: 50%; bottom: 84px; transform: translateX(-50%); padding: 6px 18px 8px; border-radius: 10px; background: var(--panel); border: 1px solid var(--aurora); font-size: 17px; } .touch #ask { display: none; }
+#oath { margin: 0; color: var(--ink); } #oath::backdrop { background: rgba(5, 8, 13, .45); } #oath .now { margin: -6px 0 12px; color: var(--aurora); } #oath .now.bad { color: #ff9a8e; }
+.vows { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; } .vows button { display: grid; gap: 3px; align-content: start; text-align: left; padding: 10px 14px 11px; line-height: 1.5; } .vows strong { font-size: 18px; font-weight: 600; color: var(--petal); }
+.vows em { font-style: normal; color: var(--aurora); } .vows button[aria-pressed="true"] { color: var(--ink); border-color: var(--petal); background: rgba(233, 185, 198, .16); } .vows button:disabled, #oath .primary:disabled { opacity: .5; cursor: default; }
+#start .home { margin: 10px 0 0; text-align: right; font-size: 13px; } #start .home a { color: var(--dim); }
+/* 團長登場：把介面收起來，只留她的台詞 */
+.film #hud, .film #pad { opacity: 0; } .film #msg { top: auto !important; bottom: 11vh; }      /* 各種版面都另外定了 top，不蓋過去的話，上下同時固定會把訊息框撐成蓋住整個畫面的黑框 */
+ #hud, #pad { transition: opacity .35s; }
+/* 手機 */
+.touch #hint { display: none; } .touch #anti { margin-top: 5px; gap: 5px; font-size: 11px; } .touch #anti i { width: 6px; height: 6px; } .touch #cast { font-size: 14px; margin-top: 3px; gap: 7px; } .touch #cast em { font-size: 12px; } .touch:not(.walk) #msg { top: calc(var(--t) + 101px); } .touch .unit .vow { font-size: 11px; line-height: 1.35; } .touch .vows button { padding: 8px 12px; } #pad .swear span { border-color: #6fe3d2; color: #bff5ec; }  .touch #top { top: calc(var(--t) + 8px); width: min(440px, 40vw); font-size: 13px; }
+@media (orientation: portrait) { .touch:not(.walk) #anti { position: absolute; top: 143px; left: 0; margin: 0; white-space: nowrap; transform-origin: 0 50%; } .touch:not(.walk) #cast { top: 161px; left: 0; transform: none; margin: 0; } .touch:not(.walk) #msg { top: calc(var(--t) + 220px); } }      /* 直式：隊伍血條佔了她血條下面的位置，這兩列排到隊伍下面 */
+@media (orientation: portrait) { .touch #top { left: calc(var(--l) + 14px); transform: none; width: calc(100vw - var(--l) - var(--r) - 90px); } }
+
+/* 橫式手機很矮：四條誓約並排，不用捲動就看得完 */
+@media (max-height: 430px) and (orientation: landscape) { .touch #oath { padding: 10px 14px; font-size: 12.5px; } .touch #oath h2 { font-size: 17px; } .touch #oath p { margin-bottom: 6px; line-height: 1.45; } .touch #oath .now { margin: 0 0 6px; } .touch .vows { grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 8px; } .touch .vows button { padding: 7px 9px; line-height: 1.4; } .touch .vows strong { font-size: 15px; } .touch #oath > .row { bottom: -10px; margin: 0 -14px -10px; padding: 6px 14px 10px; } .touch #oath .row button { min-height: 40px; padding: 6px 18px; } }
+
+/* 直式手機：說明表改成一列一項，誓約一欄 */
+@media (max-width: 560px) and (orientation: portrait) { .vows { grid-template-columns: 1fr; } #start table:not(details table) tr { display: grid; grid-template-columns: 4.6em 1fr; } #start table:not(details table) :is(table, tbody) { display: block; } }
+/* 第十三劍舉起時四周暗下來，只留中間（boss/fx/thirteen-fx.mjs 控制深淺） */
+#dusk { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 78% 62% at 50% 44%, rgba(5, 7, 13, 0) 30%, rgba(5, 7, 13, .84) 100%); } #dusk[hidden] { display: none; }
+/* 三人小隊：道具、單挑的倒數與破綻 */
+.walk #items, .walk #duel, .touch #items { display: none; } #items { right: 20px; bottom: 24px; display: flex; gap: 16px; font-size: 15px; text-shadow: 0 1px 3px #000; } #items b { font-weight: 500; margin: 0 2px 0 6px; } #items i { font-style: normal; color: #8ff2b0; font-weight: 600; } #items .none { opacity: .4; }
+#duel { top: 128px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; font-size: 18px; text-shadow: 0 1px 4px #000; } #duel[hidden] { display: none; } #duel b { font-weight: 600; color: #cdbbff; letter-spacing: .06em; } #duel span { display: flex; gap: 7px; } #duel i { width: 11px; height: 11px; transform: rotate(45deg); border: 1px solid #b9a4ff; } #duel i.on { background: #d9ceff; box-shadow: 0 0 9px #9b7cff; }
+.touch #duel { top: calc(var(--t) + 104px); left: calc(var(--l) + 14px); transform: none; font-size: 15px; } #pad .heal span { border-color: #6fd98f; color: #bff5cf; }
+/* 救人：有人花眠時才出現，要一眼看得到 */
+#pad .aid span { font-size: 15px; font-weight: 700; padding: 0 6px; text-align: center; color: #fff3d8; border: 3px solid #ffd58a; background: rgba(178, 116, 24, .62); box-shadow: 0 0 18px rgba(255, 201, 112, .75); animation: rescueCall .9s ease-in-out infinite alternate; } #pad .aid.busy span { animation: none; background: rgba(255, 201, 112, .3); box-shadow: none; }
+@keyframes rescueCall { to { box-shadow: 0 0 30px rgba(255, 201, 112, 1); transform: scale(1.05); } } @media (prefers-reduced-motion: reduce) { #pad .aid span { animation: none; } }
+.mark.rescue kbd { margin-right: 6px; } .touch .mark.rescue kbd { display: none; }
+@media (orientation: portrait) { .touch:not(.walk) #duel { top: calc(var(--t) + 193px); } }
+/* 十三劍：訊息往上貼著招式列，不擋她的臉 */
+body.play.xiii:not(.walk):not(.touch) #msg { top: max(15.5vh, 128px); padding: 4px 18px 6px; } body.xiii:not(.touch) #msg strong { font-size: 19px; }
+/* 睡著或被纏住的人：血條換成極光色，長度是樹根剩多少 */
+.unit.roots .bar i { --c: #58d8c4 !important; background: linear-gradient(rgba(255, 255, 255, .38), transparent 55%, rgba(0, 0, 0, .18)), #58d8c4 !important; }
+/* 現在揮劍會砍到這個人的樹根 */
+.mark.rescue.aim { border-color: #ffd58a; box-shadow: 0 0 0 1px #ffd58a, 0 0 16px rgba(255, 201, 112, .55); color: #ffe7bd; } .mark.rescue.aim .bar i { background: #ffd58a; }
+
+/* 音量：自己畫的滑桿（ui/menu.mjs 的 easySlide）。--at 是 0～1。橘色那一段與圓鈕都用 transform 移動，不靠重畫 */
+#settings .slide { --knob: 17px; --rail: 4px; position: relative; flex: 1; min-width: 0; height: 40px; touch-action: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.touch #settings .slide { --knob: 26px; --rail: 6px; height: 44px; }
+#settings .slide i { position: absolute; left: 0; right: 0; top: calc(50% - var(--rail) / 2); height: var(--rail); overflow: hidden; border-radius: 3px; background: #b4c1cd; }
+#settings .slide u { position: absolute; inset: 0; background: linear-gradient(90deg, #de8d19, #ffc457); transform: translateX(calc((var(--at) - 1) * 100%)); will-change: transform; }
+#settings .slide b { position: absolute; left: 0; top: calc(50% - var(--knob) / 2); width: calc(100% - var(--knob)); height: var(--knob); transform: translateX(calc(var(--at) * 100%)); will-change: transform; pointer-events: none; }
+#settings .slide b::before { content: ''; position: absolute; left: 0; top: 0; box-sizing: border-box; width: var(--knob); height: var(--knob); border: 2px solid #fff; border-radius: 50%; background: #e69922; box-shadow: 0 0 0 1px #b7791c, 0 2px 4px #27344024; }
+/* 選單外圍的陰影是兩層濾鏡，手機要用軟體算，每動一下整個選單都得重算。底下已經調暗，拿掉看不出來 */
+.touch dialog.ac-menu { filter: none; }

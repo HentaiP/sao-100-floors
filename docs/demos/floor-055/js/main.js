@@ -50,6 +50,7 @@ import * as x3 from './ui/expansion-ui.js';
 import * as x4 from './systems/npc-schedule.js';
 import * as x5 from './systems/expansion.js';
 import * as m32 from './characters/boss-ironlord.js';
+import * as mPolish from './systems/boss-polish.js';
 import * as m33 from './systems/boss.js';
 
 import * as mSharedMenu from './ui/shared-menu.js';
@@ -72,6 +73,7 @@ addEventListener('error', e => {
 // 共用模組（LINK START 登入、SAO VFX）先載入，失敗不擋場景。
 loadSharedModules(kernel, { floorNumber: 55, floorTitle: '鋼鐵要塞格朗札姆' });
 
+modules.splice(modules.indexOf(m32), 0, mPolish); // Boss 打磨演出（55）
 // 兩階段組裝：先註冊全部函數（等同原閉包函數提升），再依序初始化。
 for (const m of modules) m.register(kernel);
 for (const m of modules) await m.init(kernel);

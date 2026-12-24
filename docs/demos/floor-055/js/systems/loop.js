@@ -12,7 +12,7 @@ let camFocus, camDir, camQ, camDesired; /* updateCamera 暫存向量，逐幀重
 
 
 function zoneAt(x,z){
-  if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<30)return "熔爐競技場 · 守層 Boss";
+  if(kernel.player.pos.y>20&&Math.hypot(x-84,z-2)<33)return "熔爐競技場 · 守層 Boss";
   if(x<-52)return Math.hypot(x-kernel.NEST.x,z-kernel.NEST.z)<20?"西山 · 白龍巢穴":x<-74?"西山水晶柱群":"西部雪原";
   if(x>52)return x>88?"迷宮區 · 裂谷盡頭":"乾旱峽谷";
   if(kernel.player.pos.y>5)return "城牆巡邏道";
@@ -193,7 +193,7 @@ function updateCamera(dt){
     var ov=kernel.xCamOverride;
     camDesired.set(ov.pos[0],ov.pos[1],ov.pos[2]);
     if(!updateCamera.init){kernel.camera.position.copy(camDesired);updateCamera.init=true;}
-    else kernel.camera.position.lerp(camDesired,1-Math.pow(0.0000015,dt));
+    else kernel.camera.position.lerp(camDesired,1-Math.pow(0.0000015,kernel.rawDt||dt));
     kernel.camera.lookAt(ov.look[0],ov.look[1],ov.look[2]);
     return;
   }
@@ -313,10 +313,19 @@ function updateWorld(t,dt){
   kernel.emberPts.material.opacity=0.45+kernel.nightT*0.5;
   /* distance culling for animated groups */
   if((updateWorld.n=(updateWorld.n||0)+1)%20===0){
-    kernel.npcs.forEach(function(n){n.c.g.visible=Math.hypot(n.x-px,n.z-pz)<76});
-    kernel.monsters.forEach(function(m){if(m.dead<=0)m.rig.g.visible=Math.hypot(m.x-px,m.z-pz)<88});
-    kernel.flagMeshes.forEach(function(f){f.visible=Math.hypot(f.position.x-px,f.position.z-pz)<80});
-    kernel.dragon.rig.g.visible=kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-px,kernel.dragon.z-pz)<150;
+    /* 距離剔除收緊（2026-12-23）：NPC 76->45m、怪 88->55m、旗 80->55m；
+       遠距降級：>26m NPC / >34m 怪關 castShadow（陰影 pass 減負） */
+    var degrade=function(root,far,store){
+      if(!store.list){store.list=[];root.traverse(function(o){
+        if(o.isMesh&&o.castShadow)store.list.push(o)});}
+      store.list.forEach(function(o){o.castShadow=!far});
+    };
+    kernel.npcs.forEach(function(n){var d=Math.hypot(n.x-px,n.z-pz);
+      n.c.g.visible=d<45; if(n.c.g.visible)degrade(n.c.g,d>26,n);});
+    kernel.monsters.forEach(function(m){if(m.dead<=0){var d=Math.hypot(m.x-px,m.z-pz);
+      m.rig.g.visible=d<55; if(m.rig.g.visible)degrade(m.rig.g,d>34,m);}});
+    kernel.flagMeshes.forEach(function(f){f.visible=Math.hypot(f.position.x-px,f.position.z-pz)<55});
+    kernel.dragon.rig.g.visible=kernel.dragon.dead<=0&&Math.hypot(kernel.dragon.x-px,kernel.dragon.z-pz)<120;
   }
   if(kernel.teleporting>0)kernel.teleporting-=dt;
   kernel.updateShards(dt);
@@ -339,7 +348,9 @@ function frame(){
   requestAnimationFrame(frame);
   var now=performance.now();
   var dt=kernel.clamp((now-lastNow)/1000,0.001,0.05);lastNow=now;
+  kernel.rawDt=dt; /* 演出計時用真實時間 */
   if(kernel.hitstopT>0){kernel.hitstopT-=dt;dt*=0.08;} /* hitstop：命中頓幀 */
+  if(kernel.bossTimeScale&&kernel.bossTimeScale!==1)dt*=kernel.bossTimeScale; /* 擊殺慢動作 */
   var frameStart=now;
   clockT+=dt;var t=clockT;
   try{

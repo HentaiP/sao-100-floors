@@ -42,6 +42,7 @@ human_curator: "@NatsusakaCalice"
 | 面容 | 不戴頭盔，也不戴面甲。淡櫻色頭髮，髮梢結霜，眼下有長年沒睡的青影 | 前三個階段垂著眼，只看玩家的劍。第四階段第一次正眼看人 |
 | 雙翼 | 一對由夜色花瓣疊成的羽翼，邊緣透著青色微光，翼尖帶一點淡紫 | 花瓣吸飽了光而發黑，離開翼面後把光放掉，才變回淡粉色。可格擋、掀風與短距離滑翔，不能持續飛行 |
 | 光環 | 立在頭後的一整圈極光。內緣白得刺眼，外緣的光幕像火舌一樣往外飄 | 看不見實體。光來自細如蛛絲的根線，和天上的極光是同一種線。亮度代表樹輸給她的光能。她的身形不大，遠處靠光環與雙翼辨認位置 |
+| 枝刺 | 背後一圈深色的細根，越後面的階段長得越長。每亮起一根樁，就有一根長成尖刺，頂端的晶體亮起 | 最多十二根，和樁一一對應。沉睡者醒來就縮回去。斬斷主根後全部熄滅，跟著雙翼一起散落 |
 | 武器 | 白鋼單手劍「未央」（Night Unending）。劍身是一段細長的透明晶體，一路收細到劍尖，像一條被輕輕扭過再凍住的光帶，從裡面透出極光青 | 布蘭特所鍛。全程只用這一把，不持盾 |
 | 第二把劍 | 右腰掛著一把黑鋼單手劍「負曉」（Dawnbearer），護手與張開的劍根露在鞘口外，通體漆黑，結著十二年的霜，沒有光 | 與「未央」成對。戰鬥中從不拔出，是留給接得住她的劍的人，也就是 LA 獎勵 |
 
@@ -53,8 +54,8 @@ human_curator: "@NatsusakaCalice"
 
 - 圓形石庭，直徑約 72 m。中央半徑 26 m 是交戰區，外圈是約 10 m 寬的走道，供隊伍重整。
 - 全員入場後庭門關閉，戰鬥結束前無法離開。
-- **結晶**：本庭院的標籤是 `anti_teleport_zone`。禁用轉移結晶，回復結晶與解毒結晶可以使用。
-- 十二根黑鋼樁沿外圈排列，每根都明顯比人高，鎖鏈由樁連向主幹。鎖鏈繃緊時會離地，可當掩體，也會擋住去路。樁頂嵌有晶體，用來顯示「反天使」的層數。
+- **結晶與藥水**：本庭院的標籤是 `anti_teleport_zone`。禁用轉移結晶；回復藥水、回復結晶與解毒結晶可以使用。使用時走得慢，也不能出劍，中途被打斷就沒有用掉。
+- 十二根黑鋼樁沿外圈排列，每根都明顯比人高，鎖鏈由樁連向主幹。鎖鏈繃緊時會離地，可當掩體，也會擋住去路。樁頂嵌有晶體，用來顯示「反天使」的層數。每根樁都有一條很暗的細根線連到她身上。樁亮起時，光沿著線走過去，她就強了一截。
 - 沉睡者位於場地外側的根壁內，玩家與 Boss 的攻擊都不會波及。
 - 樹根破土前，石板會先隆起並抖落霜瓣。
 
@@ -72,6 +73,8 @@ human_curator: "@NatsusakaCalice"
 ### 櫻之路
 
 她每次揮劍，都會在地面留下一道發光的花瓣軌跡。軌跡不造成傷害，她沿著軌跡移動時速度較快。玩家用劍掃過就能打散軌跡。
+
+揮劍的招式才會留下軌跡。翼壓、根潮與花眠之擁不留，分身揮劍也不留。
 
 軌跡會一直留到第四階段，成為終招「花落之日」的路線。留下越多，終招的節奏越快。
 
@@ -91,11 +94,21 @@ human_curator: "@NatsusakaCalice"
 | --- | --- |
 | 致命傷不殺人 | 玩家受到致命傷害時，HP 停在 1，隨即被樹根包住，進入花眠，離開戰鬥 |
 | 救得越多越強 | 場上每有一人花眠，就亮起一根黑鋼樁，她的傷害與移動速度各提高 3%。招式前兆的時間不會縮短 |
-| 救援 | 隊友在 20 秒內斬斷樹根，就能救回，樁隨之熄滅。逾時則沉入根壁，到戰鬥結束才會醒，樁保持亮起 |
+| 救援 | 隊友在 20 秒內斬斷樹根，就能救回，樁隨之熄滅。逾時則沉入根壁，到戰鬥結束才會醒，樁保持亮起。同一人每多睡一次，樹根就更難斬斷 |
+| 殘影 | 樁亮著的時候，她揮劍之後約 0.5 秒，會再跟一道殘影，落在同一個地方。連斬只跟最後一劍，墜櫻與極光斷沒有。力道約四分之一，不會造成致命傷。可以閃避、格擋或彈反 |
 | 十二樁全亮 | 剩下的人一起入睡，戰敗 |
 | 消失 | 進入第四階段時失效 |
 
 HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人死亡：葛雷姆會趁夜把整隊人從根壁裡割出來，送回墓園。隊伍損失時間與部分裝備耐久，可以再次挑戰。第四階段的戰敗另計，見第 6 節。
+
+#### 單挑
+
+第二、第三階段各一次，在該階段的血量剩六成時發動。她把旁人隔開，只看眼前這一個人接不接得住。
+
+1. 她把劍插進石板。細根從目標周圍 10 m 的石板升起，圍成一圈，把其他人擋在外面。
+2. 離目標最近的一人來不及退開，被樹根包住，進入花眠，亮起一根樁。單挑結束以前，這個人的樹根斬不斷，20 秒的救援時間也還不開始算。
+3. 目標讓她停頓三次，或撐過 20 秒，根圈就沉回地下。彈反造成的破綻與光環轉暗都算停頓。
+4. 目標先倒下時，根圈也會沉回去，由外面的人救援。
 
 ## 5. 共通機制
 
@@ -110,6 +123,10 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 腳步 | 踩碎霜瓣，有聲音，踩過的花瓣會短暫亮起 | 沒有腳步聲，花瓣也不發亮 |
 | 配樂 | 主旋律 | 延後一小節的模仿聲部 |
 
+齊斬時，本體與分身從同一點散開，全都站在目標正面的扇形內，本體的位置每次不同。彈反本體，分身就全部散開；要靠近本體才彈得到。
+
+**殘影**是沒有成形的花影。細根追著她的劍路掃過去，還來不及束成人形，只帶起一道夜色的花瓣。它沒有身體，斬不散。
+
 ### 未央的武器被動「不退」
 
 這是武器被動，不屬於第 4 節的三個 Boss 被動，四個階段都有效。「負曉」的武器被動同名，效果相反，見第 8 節。
@@ -118,13 +135,40 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **效果**：格擋或彈反未央時，被擊退的距離加倍。對方的劍沿著刃滑到寬闊的劍根就會停住，她再順勢把人推開。
 - **不包含**：不提高傷害，不縮短前兆，也不造成僵直。
 - **應對**：隊友保持在 10 m 內輪流接手，效果就不會啟動。
+- **單挑**：根圈升起時，一律視為獨自面對。
 - **第 13 劍**：只由一人站在線上迎戰，一律視為獨自面對。
 
 ### 光環亮度
 
 前三個階段中，標有「轉暗」的招式結束後，光環會轉暗約 2.5 秒，雙翼同時下垂。這是 Switch 與集中進攻的時機。
 
+### 她的步調
+
+她只看對手的劍。對手接得越穩，她的下一劍來得越快，也重一些；對手被打中，她就放慢。
+
+| 會變 | 不會變 |
+| --- | --- |
+| 招式之間的空檔、收招的時間、傷害（約 0.85–1.2 倍） | 前兆、彈反的時段、光環轉暗的破綻 |
+
+終招「花落之日」不受步調影響。
+
+### 揮劍的重量
+
+前三個階段，主根拖在她身後，每一次揮劍都要先踏穩。劍留在背後，到最後一刻才甩出來；收劍時身體再沉一截，才把劍從地上拖起來。
+
+- 劍落在石板上，石板會裂開，結霜的碎屑跟著彈起。
+- 沒有落地的一劍，也會把花瓣推開，過一會兒才飄回來。
+- 被彈開時，劍停在兩劍相碰的地方，石板不裂。
+
 ## 6. 階段與招式
+
+前三個階段，她的正面會被雙翼擋掉大半傷害。收招、光環轉暗、彈反之後，或從側面與背後，才打得痛。
+
+| 應對 | 招式 |
+| --- | --- |
+| 可以彈反 | 拒步、舉劍致意、花影齊斬、無光之影、霜華三疊、回雪、踏雪、靜心的反斬、散華、墜櫻、花落之日、直劈 |
+| 不能彈反，只能格擋或避開 | 落櫻斬、掠翼突刺、根潮、十字霜、極光斷、橫掃、直刺 |
+| 其他 | 翼壓：側移，或由盾衛頂住。花眠之擁：只能離開根紋 |
 
 ### 第一階段：守誓（血條 10–8）
 
@@ -139,6 +183,14 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 拒步 | 劍尖畫過地面 1.2 秒，花瓣向兩側分開 | 斬擊 | 退到劍痕外，或格擋後 Switch |
 | 翼壓（轉暗） | 雙翼向前合攏 1.0 秒 | 打擊、擊退 | 側移，或由盾衛頂住 |
 | 舉劍致意 | 直立舉劍 1.5 秒 | 單體重擊 | 一人正面迎戰並彈反，可換得較長破綻 |
+| 霜華三疊 | 三道劍路一次畫在石板上，第一劍 0.95 秒後落下 | 斬擊三連 | 前兩劍格擋或彈反；第三劍停頓較久，彈開它有大破綻 |
+| 回雪 | 劍尖貼地 0.9 秒，霜瓣沿著圓圈捲起 | 四周斬擊 | 退出圓圈，格擋或彈反 |
+| 踏雪 | 壓低身體 0.9 秒，石板上結出一條霜線 | 突刺 | 橫向閃避，或彈反 |
+| 靜心 | 劍立在身前 1.75 秒，不動 | 反擊架式 | 這段時間從正面砍她，會被彈開並反斬，反斬前有 0.85 秒前兆。等她收劍，有 1.5 秒破綻 |
+
+**她會看對手怎麼打**：退得太遠，她用踏雪追上；貼身太久或繞到側面，用回雪；一直舉著劍，用翼壓推開；正面連續猛砍，就立起靜心等著。
+
+**連斬**：整段劍路在第一劍的前兆就全部畫出來，所以每一劍都至少提前 0.8 秒看得到。
 
 ### 第二階段：花影（血條 7–5）
 
@@ -154,6 +206,9 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 落櫻斬 | 花瓣沿斬線讓開 0.9 秒 | 斬擊 | 依縫的方向閃避，見下表 |
 | 掠翼突刺（轉暗） | 雙翼後掠 1.1 秒，身體壓低 | 突刺 | 橫向閃避 |
 | 根潮 | 石板隆起 1.3 秒，霜瓣滑落 | 打擊 | 從未隆起的石板通過，斬斷細根 |
+| 散華 | 五道劍路一次畫在石板上，第一劍 0.95 秒後落下 | 斬擊五連 | 前四劍很快，格擋就好；第五劍停頓後才落下，要彈反或橫向閃避 |
+| 墜櫻 | 蹬地躍起 1.5 秒，地上的圓跟著目標，落下前 0.5 秒停住 | 落地重擊 | 圓停住的那一刻離開。她落地後拔劍很慢 |
+| 十字霜（轉暗） | 石板上畫出兩條交叉的霜線 1.15 秒 | 突刺兩連 | 站到線與線之間 |
 
 **落櫻斬的閃法**：往縫下方有空位的那一側閃。
 
@@ -166,6 +221,10 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 直劈與斜斬時，她會往前踏一步，後退會被追上。
 
+- **落櫻斬**：前兆期間往對的方向閃，就算閃過。
+- **掠翼突刺**：前兆的最後 0.35 秒方向固定。衝過目標後停在約 4.5 m 外，立刻轉身，不背對敵人。
+- **根潮**：八塊扇形石板分內外兩圈，交錯隆起。目標腳下那一塊一定會隆起。
+
 ### 第三階段：極夜（血條 4–2）
 
 她舉起左手，天上的極光一條條收回來，織進雙翼。翼越來越亮，天空越來越黑，最後庭院裡只剩她身上的光。翼仍是一對，只變亮，不增加。
@@ -176,19 +235,29 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 花眠之擁 | 地面根紋由外向內發亮 1.5 秒 | 束縛 | 離開根紋。被纏住者由隊友在 6 秒內斬斷細根，逾時直接進入花眠 |
 | 極光斷（轉暗） | 舉劍過頭，主根與雙翼同時轉亮 1.6 秒 | 大範圍斬擊 | 盾衛列隊輪替格擋 |
 
+散華、墜櫻與十字霜在第三階段也會出現。
+
+- **無光之影**：她走五步，停在目標前方的左側、右側或正中。現身後再過 0.7 秒才出劍，往她現身的另一側閃。
+- **花眠之擁**：根紋半徑約 3 m，連續三圈，間隔 0.7 秒，每一圈都落在目標當下站的位置。格擋與翻滾都沒有用，離開才算躲過。有人被纏住，剩下的圈就取消，她會多等 2 秒。
+- **開場順序**：先出無光之影，接著一定出一次花眠之擁。
+
 **第三階段末**：血條剩下最後一條時鎖住。樹為了維持戰鬥，開始收回分給沉睡者的熱。根壁裡傳來第一聲咳嗽，接著是第二聲。
 
 她停下了劍。
 
 ### 第四階段：歸誓（最後一條血，HP 10%）
 
-她反手斬斷背後的主根。織在翼裡的線飛回天上，雙翼散落，夜色的花瓣在半空中變回淡粉。光環散成一縷縷極光，跟著升回天上，未央的光也熄了。她走到庭院中央，抬起眼，第一次看著眼前的每一個人，舉劍行禮。
+她反手斬斷背後的主根。一面舊旗從背甲最下面的裂縫裡滑出來，落在石板上，背面朝上。旗子中間破了一個洞，洞口的邊燻黑了。
+
+織在翼裡的線飛回天上，雙翼散落，夜色的花瓣在半空中變回淡粉，落下來把她整個遮住。光環散成一縷縷極光，跟著升回天上，未央的光也熄了。
+
+花瓣聚成她的輪廓，隨即散開，底下已經沒有人。滿地的花往庭院中央捲過去，聚成同樣的輪廓，再一片片剝落。她站在那裡，抬起眼，第一次看著眼前的每一個人，舉劍行禮。
 
 三個 Boss 被動同時結束，只剩未央的「不退」。**從這一刻起，她的劍會殺人，她自己也會死。**
 
 #### 終招：花落之日
 
-進入第四階段後立刻發動，只用一次。全場的花瓣靜止 2 秒，地上的軌跡依序亮起，鋪成一條路。她沿著這條路連斬十三劍。
+進入第四階段後立刻發動，只用一次。全場的花瓣靜止 2 秒，地上的軌跡依序亮起，鋪成一條路。她踏著這條路，連斬十三劍。
 
 ![第四階段「花落之日」：十三劍的動作分鏡，最後一劍她舉劍過頭，花瓣在面前筆直分開](./assets/boss-phase-4.webp)
 
@@ -253,13 +322,17 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 | 劍序 | 內容 | 節奏 | 應對 |
 | --- | --- | --- | --- |
-| 第 1–4 劍 | 花眠騎士的起手式 | 每劍間隔 0.9–1.2 秒 | 盾衛第一組格擋，結束後有 1.5 秒空檔可 Switch |
-| 第 5–8 劍 | 前兩劍屬於花眠騎士，後兩劍屬於醒著的騎士 | 同上 | 盾衛第二組格擋，結束後有 1.5 秒空檔可 Switch |
+| 第 1–4 劍 | 花眠騎士的起手式 | 四劍一組：穩、快、快、重。間隔 0.8–1.4 秒 | 盾衛第一組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
+| 第 5–8 劍 | 前兩劍屬於花眠騎士，後兩劍屬於醒著的騎士 | 同上 | 盾衛第二組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
 | 第 9–12 劍 | 醒著的騎士的起手式 | 同上 | 盾衛第三組格擋，結束後她停頓 2 秒 |
-| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，花瓣筆直讓開一線 | 由一人正面接下，換得 5 秒破綻 |
+| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，庭院的花瓣往劍上收 | 由一人正面接下，換得 5 秒破綻 |
 
-- **櫻之路**：地上的軌跡越少，間隔越接近 1.2 秒；越多，越接近 0.9 秒，不會更短。
+- **櫻之路**：地上的軌跡越少，節奏越慢；越多就越快，最短間隔 0.8 秒。
+- **重劍**：每組的第四劍。格擋只擋掉約一半，人還會被推開；彈開才站得穩。
+- **跟著目標**：她邊走邊出劍，落劍前約 0.2 秒才定住方向。退得再遠，下一劍照樣會到。
+- **彈反**：不會讓她停下來，也不改變節奏。好處是不扣血、站得穩。
 - **起手式的來源**：花眠騎士的六招來自櫻並木道的六具空甲，醒著的騎士的六招會在主線中見到。十二招對照表於 v0.3 寫入 `design-spec.yaml`。
+- **第 13 劍**：第 12 劍之後，風停了，花瓣直直落下。她舉起劍，庭院的花瓣由遠到近捲上劍身，天上的極光也一束束垂下來，收進花裡。極光一向垂向快要倒下的人；這一次，垂向她。劍落下時，花瓣筆直分開，從接劍的人兩側過去。
 - 第 13 劍若沒有人接，她會收劍，重新舉劍一次。她在等。第二次仍然沒有人接，她就不再等，直接進入之後的對劍：沒有 5 秒破綻，也沒有人能得到「負曉」。
 - 有人接下第 13 劍時，她右腰那把從未拔出的劍會在鞘裡輕響一聲。這是「負曉」認人的第一步，見第 8 節。
 
@@ -277,7 +350,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 #### 最後一擊
 
-血條見底時，主根循著斷口回來找她。她不再閃避，讓它撞進背甲，跪下來用全身壓住它。樹幹在她身後裂開一道口子。
+血條見底時，主根循著斷口回來找她。她不再閃避，讓它撞進背甲，在原地跪下來，用全身壓住它。背後那截主根裂開一道口子。
 
 > 「就是現在。」
 
@@ -287,7 +360,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 #### 第四階段的戰敗
 
-10 秒內沒有人落劍，或全隊倒下，都算戰敗。她把主根重新扣回自己身上，樹幹的裂口合攏，庭院恢復原狀，戰鬥從第一階段重來。
+10 秒內沒有人落劍，或全隊倒下，都算戰敗。她把主根重新扣回自己身上，裂口合攏，庭院恢復原狀，戰鬥從第一階段重來。
 
 死在第四階段的人不會回來。
 
@@ -296,6 +369,8 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **編制**：盾衛三組輪替、斬擊組處理分身與救援、突刺組攻擊主根、外圈支援組報讀光環與已亮的樁數，並打散軌跡。
 - **最容易全滅的時刻**：
   - 第二階段首次「花影齊斬」，一次倒下太多人，樁連續亮起。
+  - 樁亮著的時候，彈開第一劍就放下武器，被後面的殘影打中。
+  - 單挑時，圈外的人急著救被包住的那個人。根圈沉回去以前，那個人身上的樹根斬不斷。
   - 第三階段光環熄滅後的換位。
   - 第四階段仍以為受到致命傷會被救，繼續用命換輸出。
 - **誓約的判定**：見 [`README.md`](./README.md) 第 2 節。玩家沒有立誓時，她仍守著底線：只從正面出劍、不攻擊倒地的人、不追戰敗離開的人。立下「信念不可動搖」時，不可退到外圈重整；「不追退者」則保證她不追擊退到外圈的人。
@@ -371,6 +446,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 ## 9. 設計界線
 
 - 「天使」是居民給她的稱呼。她是人類騎士。翼由細根與花瓣構成；光環是極細的根線導出的極光，光來自樹裡儲存的光能。劍身的光來自星海共振晶體：未央的光由樹供給，樹斷了就熄；負曉的光來自花落之後的晨光。不使用魔法，也不發射光束。
+- 她沒有化成花瓣：散落的花瓣遮住了她走過去的那段路，前後兩個輪廓都是花影。第 13 劍的花瓣由揮劍的風捲起，光來自花瓣吸進的極光，不是劍氣。
 - 花瓣只用於外觀、翼、軌跡與前兆。劍本身不會化為花瓣，也不使用神聖劍等原著角色的專屬技能。
 - 第 98 層 Boss 為白金色的多翼天使，翼數隨戰鬥增加；本 Boss 始終只有一對翼，最後連翼也沒有，只剩一個人與一把劍。
 - 遊戲版第 93 層的 Boss 外觀與招式均不沿用。
@@ -401,7 +477,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 頭髮，淡櫻 | `#E3BCC0` |
 | 頭髮暗部 | `#A1747F` |
 | 膚色，偏冷的白 | `#E8DFDC` |
-| 眼睛，灰紫 | `#9A94A8` |
+| 眼睛，灰色帶一點紫 | `#9A94A8` |
 | 盔甲主色，發黑的銀 | `#3A3D45` |
 | 盔甲磨亮的邊緣 | `#9AA0A8` |
 | 衣物，墨紫 | `#2A2630` |
@@ -423,10 +499,10 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 - **年齡**：外表三十歲出頭。與樹相連後幾乎沒有變老，和沉睡者一樣，所以仍是十二年前的模樣。
 - **臉型**：偏窄的鵝蛋臉，下顎線乾淨。膚色蒼白，鼻尖與耳廓因低溫微微泛紅。
-- **眼睛**：眼尾平直，灰紫色，高光很弱。眼下有一道淡青色的陰影。
+- **眼睛**：眼尾平直，灰色，只帶一點紫，不偏綠，高光很弱。眼下有一道淡青色的陰影。
 - **頭髮**：直髮，前長後短。前髮側分，落到眉下；兩側髮束垂到鎖骨；後頸剪短，避開主根。切口不齊，是自己用劍割的。髮梢、眉毛與睫毛結著細霜。
 - **根痕**：淺色的細根紋路從後頸爬到左下顎，寬約 1–3 mm，微微凸起，像壓進皮膚的葉脈。沒有傷口，也沒有血。
-- **表情**：前三個階段嘴唇閉合，眼瞼半垂，視線落在對手的劍上。第四階段眼睛完全睜開，眉頭鬆開。
+- **表情**：前三個階段嘴唇閉合，眼瞼略低，視線落在對手的劍上。第四階段眼睛完全睜開，眉頭鬆開。
 
 ### 盔甲與衣物
 
@@ -438,7 +514,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **手臂**：全覆式臂甲。左手護手較完整，右手護手的掌心露出磨薄的皮革。
 - **衣物**：腰下是四片開衩的墨紫長布，垂到小腿中段，抬腿時露出褪色的粉色內裡。下襬磨損，邊緣結霜。
 - **腿與腳**：全覆式腿甲，尖頭鐵靴，鞋底沾著霜瓣。
-- **背甲**：脊椎兩側有翼的接口，中線由上到下有三道裂縫，主根由此接入。裂縫邊緣的金屬向外翹起。
+- **背甲**：脊椎兩側有翼的接口，中線由上到下有三道裂縫，主根由此接入。裂縫邊緣的金屬向外翹起。最下面那道裂縫露出一小截舊布邊，是墊在裡面的旗子。
 - **不穿披風**。第一階段的披風輪廓由收攏的雙翼形成。
 
 ### 雙翼
@@ -459,6 +535,14 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **外圈**：極光的光幕從內圈向外飄，長短不一，伸出 10–30 cm，末端收尖。顏色由冷白轉成極光青，最外圈淡成紫色，再融進黑暗。
 - **質感**：像風裡的薄紗，帶著放射狀的細紋，緩慢流動，約 4 秒一個起伏。輪廓像火舌，但沒有火焰的跳動、火星與煙。
 - **照明**：在頭髮、肩甲與翼根形成輪廓光，不射出光束。
+
+### 枝刺
+
+- **數量**：十二根，和黑鋼樁一一對應，在光環後面向外排成一圈。
+- **長度**：沒有樁亮起時，第一階段幾乎看不見，第二階段約 15 cm，第三階段約 40 cm。有樁亮起時，整圈長到約 80 cm，對應的那一根約 1.1 m。朝下的較短，不碰到地面。
+- **質感**：和主根相同的深色樹皮，往末端收尖，尖端嵌一顆細長的晶體。晶體平時是暗的，對應的樁亮起時轉成極光青。
+- **收起**：「花影齊斬」與「無光之影」期間收起，不洩漏她的位置。
+- **概念圖**：現有的圖都沒有畫枝刺。下次重畫時，「角色」提示詞要一起補上。
 
 ### 主根
 
@@ -567,11 +651,13 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 本體 | 含盔甲與衣物，不含以下部件 |
 | 左翼、右翼 | 各自獨立，另做翼骨 |
 | 光環 | 不做實體模型。用內圈與外圈兩層面片加發光材質，可分別調整亮度與長度 |
+| 枝刺 | 十二根分開，可逐根伸縮，尖端晶體的亮度可個別調整 |
 | 主根 | 三條分開，可逐條斷開 |
+| 舊旗 | 獨立一件，第四階段才出現。平時露在裂縫外的布邊算在本體裡。來歷與圖樣見 [`npc-flagless-knight.md`](./npcs/npc-flagless-knight.md) |
 | 兩把劍、兩個劍鞘 | 各自獨立。未央邊緣的光絲用面片加發光材質，不做實體 |
 
 - **骨架**：本體採 Mixamo 標準人形骨架。「未央」掛 `socket_weapon_r`，左腰劍鞘掛 `socket_hip_sheath`。依據 [`systems/characters/README.md`](../../systems/characters/README.md)。右腰的劍與鞘沒有標準掛點，直接綁在 Hips。
-- **面數**：本體 30k 三角面以內，雙翼、光環與主根合計 15k 以內。
+- **面數**：本體在電腦約 115k 三角面，手機約 41k。雙翼、光環、枝刺與主根合計 15k 以內。
 - **檔案**：每個 `.glb` 不超過 3 MB，貼圖為 1K。
 - **顏色**：底色不使用純黑與純白。發光只寫在 emissive 貼圖，便於各階段調整亮度。
 
@@ -610,7 +696,7 @@ Low-key image, about 80 percent of the frame is near-black blue-grey. The main l
 ```text
 CHARACTER (original design, keep every detail)
 A knight commander. Slender athletic woman who looks about thirty, 170 cm, 7.3 heads tall.
-FACE: narrow oval face with a clean jawline, bare, calm and exhausted, eyelids half lowered, outer eye corners level. Pale ash-grey irises with only a hint of violet and almost no highlight; they stay grey even in the teal light, never green, teal or yellow. Faint bluish shadow under the eyes. Cool pale skin.
+FACE: narrow oval face with a clean jawline, bare, calm and exhausted, eyelids only slightly lowered, outer eye corners level. Pale ash-grey irises with only a hint of violet and almost no highlight; they stay grey even in the teal light, never green, teal or yellow. Faint bluish shadow under the eyes. Cool pale skin.
 HAIR: very pale, low-saturation pink close to #E3BCC0, like a petal that has almost faded to white, with dusty mauve shadows. Straight hair, side-parted bangs just below the brows, one long lock on each side reaching the collarbones, the back cropped short with uneven ends. Slight frost on the tips.
 MARK: fine raised root lines in nearly the same color as her skin climb from the back of the neck and end at her left jawline, like leaf veins pressed under the skin. Subtle, matte, not on the cheek.
 ARMOR: practical full plate in blackened silver, semi-matte with soft grey highlights, edges worn to bare metal. One smooth breastplate with a center ridge and no emblem. Gorget shaped like five opened flower sepals, ending below the jaw. Each pauldron is built from three overlapping layers of broad, pointed, petal-shaped steel plates that fall from the top of the shoulder over the upper arm, each plate with one shallow center vein and slightly nicked edges; the plates are wide and clearly separate, never narrow fish-like scales, never feathers, no saw-toothed edges. Three horizontal plates articulate the waist. Full gauntlets. Pointed sabatons with completely flat soles, heel and toe at the same height, no raised or block heel. Torso and thighs fully covered.
@@ -645,7 +731,7 @@ Wide format 21:9. Low camera angle, figure centered from the knees up, wings ful
 COMPOSITION
 Format 3:2. Extreme low camera angle from the viewpoint of a player who has been knocked down onto the stone floor, looking steeply up at her. She stands on the same floor two steps away, seen from the knees up, centered, large and dominant in the frame, with clear foreshortening: legs and waist cloth nearer, head and sword farther away.
 Her right arm is stretched straight up, on the viewer's left, holding the first sword vertically overhead. The whole blade and its tip stay inside the frame, with generous empty sky above her hand: in this steep view the blade still reads as about two and a half times the height of her head. The blade grows out of the full width of the guard, narrows slowly to the tip through a few soft, uneven bends like a twisted ribbon of ice, and glows in clean planes of aurora teal with a crisp cold white rim. Soft, feathered wisps of aurora light slant upward from one edge. One soft glint sits near the tip. Her left arm hangs relaxed at her side, fingers slightly open.
-Her face is seen from below: the underside of her chin and jaw is visible and the face is foreshortened, never level or front-on. Both half-lowered eyes are equally open and look down past her cheeks at the viewer's own sword just below the lens: quiet, tired and certain, without anger or a smile. The raised arm does not cover her face or the halo.
+Her face is seen from below: the underside of her chin and jaw is visible and the face is foreshortened, never level or front-on. Both eyes are equally open, lids only slightly lowered, and look down past her cheeks at the viewer's own sword just below the lens: quiet, tired and certain, without anger or a smile. The raised arm does not cover her face or the halo.
 The complete aurora halo sits directly behind her head as the brightest point, its light curtains at full length and streaming outward. Both wings are fully spread and slightly raised; they fill both sides of the image, run out of the frame at the left and right, and close off the sky like a ceiling. Their near-black feathers are lit only along the edges. A few very thin, almost vertical threads of aurora light fall from an empty black sky and are woven between the feathers. Exactly one root is visible behind her. Waist cloth and side locks lift gently in the updraft. A few near-black petals fall toward the camera, the nearest ones large and out of focus. Behind her and her wings there is only empty, dark blue-green haze, slightly lighter around the halo and near the bottom of the frame: no trees, no blossoms, no walls, no roofs, no buildings, no chains. The floor itself is out of frame.
 ```
 
@@ -654,7 +740,7 @@ The complete aurora halo sits directly behind her head as the brightest point, i
 ```text
 COMPOSITION
 Wide format 16:9. Close, low camera angle from slightly below chest height, at her front right, looking up at her. Her head and upper body fill the right half of the frame, with her head in the upper right. Her right arm is stretched straight out across the image toward the viewer's left, slightly foreshortened, the armored hand left of center. It holds the first sword in one line with the arm, pointing left and slightly upward. The guard and the lower half of the blade are fully visible; the rest of the blade leaves the frame at the left edge, where it is still about half as wide as the guard, so it clearly continues far outside.
-Her head is turned toward the sword arm in a three-quarter view. Half-lowered eyes look down past the blade at someone below the frame: calm, tired and unhurried. Wind carries her side locks and loose strands to the right.
+Her head is turned toward the sword arm in a three-quarter view. Her eyes, lids only slightly lowered, look down past the blade at someone below the frame: calm, tired and unhurried. Wind carries her side locks and loose strands to the right.
 The complete aurora halo sits directly behind her head as the brightest point; some of its light curtains leave the frame at the top. One wing sweeps behind the sword arm along the lower left, the other is a dark shape at the right edge. Both are near-black, softly painted and lit only along the edges.
 The background is empty, dark blue-green haze with three or four very thin diagonal threads of aurora light: no trees, no blossoms, no walls, no roofs, no buildings, no chains. A few near-black petals drift past, the nearest two or three large and out of focus at the lower left and bottom edge. No roots, no second sword and no scabbards in frame.
 ```
@@ -679,7 +765,7 @@ One wing banks high behind her, the other sweeps low, close to the frosted pavin
 
 ```text
 COMPOSITION
-Portrait format 2:3. The moment she draws the last light out of the night sky. Low camera at knee level from her front left, full body, both boots flat on the stone. She leans back slightly with a twisted upper body, chin turned toward her raised left side, eyes half lowered. Her empty left arm reaches high and out into the upper right corner, palm upward, five separate, loosely curled fingers against the black sky. Her right arm is lowered on the viewer's left and holds the first sword, pointing down toward the lower left edge, its whole length visible. The raised hand and the lowered blade form one long diagonal with her face clearly visible between them.
+Portrait format 2:3. The moment she draws the last light out of the night sky. Low camera at knee level from her front left, full body, both boots flat on the stone. She leans back slightly with a twisted upper body, chin turned toward her raised left side, eyelids only slightly lowered. Her empty left arm reaches high and out into the upper right corner, palm upward, five separate, loosely curled fingers against the black sky. Her right arm is lowered on the viewer's left and holds the first sword, pointing down toward the lower left edge, its whole length visible. The raised hand and the lowered blade form one long diagonal with her face clearly visible between them.
 Both wings are fully spread and curve skyward on either side. Countless hair-thin threads of aurora light fall from the dark sky and are visibly woven between the feathers, lighting only their edges. The threads end in the feathers, never in her hand. The halo is complete and bright. Exactly one root drops from her back to the floor. A few near-black petals drift upward. The background is an almost empty polar night with the palest outline of tall steel piles near the bottom.
 ```
 
@@ -765,7 +851,7 @@ Keep everything else exactly the same: camera angle, framing, pose, hand, face, 
 
 都是實際出過的錯，選圖前逐項看：
 
-- **眼睛**：灰色，不偏綠，也不偏紫。
+- **眼睛**：灰色，只帶一點紫，不偏綠。
 - **光環**：直徑將近兩個頭高。內圈寬約直徑的十五分之一，低於二十分之一就要修。
 - **雙翼**：一對，近黑色。只有每側最外三片的尖端帶淡紫。
 - **劍長**：約四個半頭長。透視縮短時，也不少於兩個半。
@@ -804,7 +890,7 @@ Exactly two swords. No crossbar guard, no chiseled or faceted surfaces, no evenl
 ```text
 Character reference for image-to-3D, front view, near-orthographic with no perspective distortion, full body, A-pose, empty hands, plain light grey background, even diffuse lighting without cast shadows or rim light.
 Slender athletic woman who looks about thirty, 170 cm, 7.3 heads tall, semi-realistic anime face, bare face, calm tired expression, pale ash-grey eyes. Straight, very pale low-saturation pink hair close to #E3BCC0, side-parted bangs, one lock on each side reaching the collarbones, back cropped short. Fine raised root lines in nearly the same color as the skin from the back of the neck to her left jawline.
-Practical full plate armor in blackened silver, semi-matte, edges worn to bare metal, fully covered torso and thighs, one smooth breastplate with a center ridge and no emblem, five-sepal gorget below the jaw, each pauldron built from three overlapping layers of broad, pointed, petal-shaped plates falling over the upper arm, each with one shallow center vein, no saw-toothed edges, three horizontal waist plates, full gauntlets, pointed sabatons with completely flat soles and no raised heel. Four split panels of near-black ink-violet cloth from waist to mid-calf, frayed hem, thin slivers of faded dusty pink lining. The back plate has two wing sockets beside the spine and three cracks stacked along the center line with the metal bent outward.
+Practical full plate armor in blackened silver, semi-matte, edges worn to bare metal, fully covered torso and thighs, one smooth breastplate with a center ridge and no emblem, five-sepal gorget below the jaw, each pauldron built from three overlapping layers of broad, pointed, petal-shaped plates falling over the upper arm, each with one shallow center vein, no saw-toothed edges, three horizontal waist plates, full gauntlets, pointed sabatons with completely flat soles and no raised heel. Four split panels of near-black ink-violet cloth from waist to mid-calf, frayed hem, thin slivers of faded dusty pink lining. The back plate has two wing sockets beside the spine and three cracks stacked along the center line with the metal bent outward; a short, frayed edge of old folded cloth shows in the lowest crack.
 No wings, no halo, no roots, no weapon, no scabbard, no cape, no glow.
 ```
 

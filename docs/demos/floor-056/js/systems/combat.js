@@ -11,7 +11,7 @@ let gateHintShown, stamRowEl, stamEl, stamFillEl, stamAria, stamLow, dashWaitSho
 
 /* 考據面板開啟：鎖移動/跳躍/攻擊；一般對話：只鎖跳躍/攻擊，移動保留（走遠自動關閉不變） */
 function loreOpen(){return !!(loreEl&&loreEl.classList.contains("on"))}
-function actionLocked(){return loreOpen()||!!kernel.dialogue||!!kernel.uiPanelOpen}
+function actionLocked(){return loreOpen()||!!kernel.dialogue||!!kernel.uiPanelOpen||!!kernel.bossCinematicActive}
 
 /* camera-relative movement input, shared by walking and the air dash */
 function moveInput(){
@@ -193,6 +193,7 @@ function toggleNight(){
 }
 
 function doInteract(){
+  if(kernel.bossCinematicActive)return;
   if(!kernel.P.started)return;
   if(typeof kernel.dialogue!=="undefined"&&kernel.dialogue){kernel.advanceDialogue();return}
   if(kernel.currentPrompt)kernel.currentPrompt.fn();

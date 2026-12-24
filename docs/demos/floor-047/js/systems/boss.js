@@ -24,6 +24,7 @@ const S = {
   summons: [], hazards: [], projectiles: [], shock: null, bind: null,
   carryBomb: false, bomb: null, poisonT: 0, unblockable: false,
   introDone: false, storySeen: false, rewarded: false, pose: {},
+  whirl: null, whirlCd: 0, auraBurst: 0, introRepeat: false, introDur: 2.6,
 };
 let rig = null, arena = null, ui = null, records = { clears: 0, deaths: 0, best: 0 };
 const A = () => kernel.BOSS.arena;
@@ -126,14 +127,14 @@ function buildArena() {
   rim.castShadow = rim.receiveShadow = true; grp.add(rim);
 
   /* 花瓣看台：三層階梯弧（南側留花門缺口）＋花瓣座 */
-  const tierPts = [[25.6, -.4], [26, .55], [28.1, .55], [28.5, 1.2], [30.7, 1.2],
-    [31.1, 1.95], [33.4, 1.95], [34.6, -.6]].map(p => new THREE.Vector2(p[0], p[1]));
+  const tierPts = [[27, -.4], [27.4, .55], [29.5, .55], [29.9, 1.2], [32.1, 1.2],
+    [32.5, 1.95], [34.8, 1.95], [36, -.6]].map(p => new THREE.Vector2(p[0], p[1]));
   const tierGeo = new THREE.LatheGeometry(tierPts, 64, .62, kernel.TAU - 1.24);
   const tiers = kernel.partMesh([[tierGeo, kernel.M(a.x, Y, a.z), 0x8a5a72]], petalMat);
   grp.add(tiers);
   const seats = [];
   for (let tier = 0; tier < 3; tier++) {
-    const r = 27.1 + tier * 2.6, y = Y + .62 + tier * .68;
+    const r = 28.5 + tier * 2.6, y = Y + .62 + tier * .68;
     for (let i = 0; i < 44; i++) {
       const phi = .72 + (i / 43) * (kernel.TAU - 1.44);
       const x = a.x + Math.sin(phi) * r, z = a.z + Math.cos(phi) * r;
@@ -304,13 +305,113 @@ function buildArena() {
   }
   grp.add(kernel.partMesh(frameItems, petalMat));
 
+  /* 邊界花牆：環狀花籬（南門缺口）— 邊界可讀、擋視線不擋鏡 */
+  const hedgeItems = [];
+  for (let i = 0; i < 72; i++) {
+    const phi = i / 72 * kernel.TAU;
+    if (Math.min(phi, kernel.TAU - phi) < .3) continue;   // 南門缺口
+    const r = a.r + .75, x = a.x + Math.sin(phi) * r, z = a.z + Math.cos(phi) * r;
+    hedgeItems.push([kernel.SPH(1.05, 11, 8),
+      kernel.M(x, Y + .85, z, phi, 0, 0, 1.35, .95, .8),
+      i % 3 ? 0x3f7d42 : 0x4a8a4c]);
+    hedgeItems.push([kernel.SPH(.34, 10, 8),
+      kernel.M(x + Math.sin(phi + .5) * .7, Y + 1.55, z + Math.cos(phi + .5) * .7, 0, 0, 0, 1.2, .6, 1),
+      [0xff9ec6, 0xfff0f6, 0xffd23e, 0xc4a8f0][i % 4]]);
+  }
+  grp.add(kernel.partMesh(hedgeItems, petalMat));
+
+  /* 看台觀眾剪影＋旗幟（合併單 mesh，氛圍層次） */
+  const crowdItems = [], crowdCols = [0x8a6a7a, 0x6a7a9a, 0x9a8a6a, 0x7a9a8a, 0xa87a8a, 0x8a9ab8];
+  for (let tier = 0; tier < 3; tier++) {
+    const r = 28.9 + tier * 2.6, y = Y + .72 + tier * .68;
+    for (let i = 0; i < 40; i += 2) {
+      if ((i * 7 + tier * 3) % 5 === 0) continue;         // 疏落感
+      const phi = .78 + (i / 39) * (kernel.TAU - 1.56);
+      const x = a.x + Math.sin(phi) * r, z = a.z + Math.cos(phi) * r;
+      const c = crowdCols[(i + tier * 2) % crowdCols.length];
+      crowdItems.push([kernel.SPH(.34, 9, 7), kernel.M(x, y + .42, z, phi, 0, 0, 1, 1.5, .8), c]);
+      crowdItems.push([kernel.SPH(.21, 9, 7), kernel.M(x, y + 1.02, z), 0xe8c8a8]);
+    }
+  }
+  for (let i = 0; i < 12; i++) {                          // 看台旗幟
+    const phi = .7 + i / 11 * (kernel.TAU - 1.4);
+    const r = 34.6, x = a.x + Math.sin(phi) * r, z = a.z + Math.cos(phi) * r;
+    crowdItems.push([kernel.CYL(.05, .07, 4.6, 7), kernel.M(x, Y + 4.1, z), 0x6a4c2c]);
+    crowdItems.push([kernel.SPH(.5, 10, 7),
+      kernel.MM(kernel.M(x, Y + 5.9, z, phi + Math.PI / 2), kernel.M(.75, 0, 0, 0, 0, 0, 1.7, .62, .06)),
+      [0xf27db4, 0xffd23e, 0x9a7fc9, 0x6f9fd8][i % 4]]);
+  }
+  grp.add(kernel.partMesh(crowdItems, petalMat));
+
+  /* 前景框景花莖：南入口兩側高莖巨花（框住進場視線、不擋鏡） */
+  const fgItems = [];
+  for (const s of [-1, 1]) {
+    const bx = s * 13.6, bz = a.z + 19;
+    fgItems.push([kernel.tube([[bx, Y, bz], [bx - s * .6, Y + 3.4, bz - .4], [bx - s * 1.5, Y + 6.2, bz - .8]], .15, 10),
+      kernel.M(), 0x3f6e3a]);
+    for (let k = 0; k < 6; k++) {
+      const t = k / 5;
+      fgItems.push([kernel.SPH(.8, 11, 8),
+        kernel.M(bx - s * (.3 + t * 1.1), Y + 1 + t * 4.6, bz - t * .7 + Math.sin(k * 2.4) * .5,
+          k, 0, .6, 1.5, .17, .66), k % 3 ? 0x4a8a4c : 0xff9ec6]);
+    }
+    for (let k = 0; k < 9; k++) {
+      const aa = k / 9 * kernel.TAU;
+      fgItems.push([kernel.SPH(1.15, 12, 9),
+        kernel.M(bx - s * 1.5 + Math.cos(aa) * 1.25, Y + 6.5, bz - .8 + Math.sin(aa) * 1.25,
+          -aa, 0, -.5, 1.3, .18, .62), s < 0 ? 0xf27db4 : 0xc4a8f0]);
+    }
+    fgItems.push([kernel.SPH(.72, 13, 10), kernel.M(bx - s * 1.5, Y + 6.7, bz - .8, 0, 0, 0, 1, .62, 1), 0xffd23e]);
+    kernel.colCircle(bx, bz, .7);
+  }
+  grp.add(kernel.partMesh(fgItems, petalMat));
+
+  /* Boss 腳下花紋裂紋地貼（依階段加深，pose 震懾） */
+  const crackTex = kernel.tex(kernel.cnv(512, 512, (g) => {
+    const R = kernel.mulberry(4747), cx = 256, cy = 256;
+    g.clearRect(0, 0, 512, 512);
+    for (let ring = 0; ring < 3; ring++) {
+      g.strokeStyle = `rgba(255,183,207,${.75 - ring * .18})`; g.lineWidth = 5 - ring;
+      g.beginPath(); g.arc(cx, cy, 70 + ring * 62, 0, 7); g.stroke();
+      for (let i = 0; i < 12 + ring * 4; i++) {
+        const a = i / (12 + ring * 4) * Math.PI * 2 + ring * .3;
+        g.save(); g.translate(cx + Math.cos(a) * (70 + ring * 62), cy + Math.sin(a) * (70 + ring * 62));
+        g.rotate(a + Math.PI / 2); g.fillStyle = "rgba(255,196,220,.85)";
+        g.beginPath(); g.ellipse(0, 0, 9, 20, 0, 0, 7); g.fill(); g.restore();
+      }
+    }
+    g.strokeStyle = "rgba(40,10,28,.85)"; g.lineCap = "round";
+    for (let i = 0; i < 26; i++) {                        // 放射裂紋
+      let a = R() * Math.PI * 2, r = 26, x = cx, y = cy;
+      g.lineWidth = 2 + R() * 3.4; g.beginPath(); g.moveTo(x, y);
+      while (r < 238) {
+        r += 18 + R() * 30; a += (R() - .5) * .5;
+        x = cx + Math.cos(a) * r; y = cy + Math.sin(a) * r; g.lineTo(x, y);
+      }
+      g.stroke();
+    }
+  }), false);
+  const crack = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 12.5),
+    new THREE.MeshBasicMaterial({ map: crackTex, transparent: true, opacity: .16,
+      depthWrite: false, side: THREE.DoubleSide }));
+  crack.rotation.x = -Math.PI / 2;
+  crack.position.set(a.x, Y + .09, a.z - 4);
+  grp.add(crack);
+
   arena = { grp, carpetMat, headMat, fallsTex, falls, mists, pollen, pDat, seal, gateZ,
-    buds: [], fountains: [], bells: [], pillars: [] };
+    crack, buds: [], fountains: [], bells: [], pillars: [] };
   buildProps();
   buildPools();
 }
 
 /* 可控物件：花苞炸彈 / 花泉 / 花鈴 / 藤蔓柱 */
+function statusRing(x, z, r) {
+  const m = new kernel.THREE.Mesh(new kernel.THREE.RingGeometry(r * .86, r, 40),
+    new kernel.THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: .5,
+      depthWrite: false, side: kernel.THREE.DoubleSide, blending: kernel.THREE.AdditiveBlending }));
+  m.rotation.x = -Math.PI / 2; m.position.set(x, A().y + .13, z);
+  arena.grp.add(m); return m;
+}
 function buildProps() {
   const THREE = kernel.THREE, a = A(), Y = a.y;
   const leaf = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .65, side: THREE.DoubleSide });
@@ -339,7 +440,7 @@ function buildProps() {
     budItems.push([kernel.SPH(.1, 11, 9), kernel.M(0, .72, 0), 0xfff3c8]);
     const bud = kernel.partMesh(budItems, petal);
     bud.position.set(x, Y + .95, z); arena.grp.add(bud);
-    arena.buds.push({ x, z, bud, ready: true, cd: 0, ph: kernel.rr(0, 9) });
+    arena.buds.push({ x, z, bud, ready: true, cd: 0, ph: kernel.rr(0, 9), ring: statusRing(x, z, 1.15) });
     kernel.colCircle(x, z, .55);
   }
 
@@ -365,7 +466,7 @@ function buildProps() {
         depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     water.rotation.x = -Math.PI / 2; water.position.set(x, Y + .14, z);
     arena.grp.add(water);
-    arena.fountains.push({ x, z, mesh, water, on: 0, cd: 0 });
+    arena.fountains.push({ x, z, mesh, water, on: 0, cd: 0, ring: statusRing(x, z, 2.45) });
     kernel.colCircle(x, z, 1.7);
   }
 
@@ -394,11 +495,11 @@ function buildProps() {
     }
     bellGrp.add(kernel.partMesh(bellItems, petal));
     arena.grp.add(bellGrp);
-    arena.bells.push({ x, z, grp: bellGrp, cd: 0, swing: 0 });
+    arena.bells.push({ x, z, grp: bellGrp, cd: 0, swing: 0, ring: statusRing(x, z, 1.45) });
     kernel.colCircle(x, z, .8);
   }
 
-  for (const [x, z] of [[-8, -138], [8, -138], [-8, -154], [8, -154]]) { // 藤蔓柱
+  for (const [x, z] of [[-7, -139], [7, -139], [-7, -153], [7, -153]]) { // 藤蔓柱（中環可引誘位）
     const items = [
       [kernel.tube([[0, 0, 0], [.25, 1.6, .15], [-.2, 3.2, -.1], [.1, 4.7, 0]], .42, 12), kernel.M(), 0x4a6e3c],
       [kernel.tube([[.5, 0, .3], [-.45, 1.5, -.3], [.5, 3.1, .35], [-.3, 4.6, -.2]], .15, 12), kernel.M(), 0x6d9a4c],
@@ -417,7 +518,7 @@ function buildProps() {
     const mesh = kernel.partMesh(items, leaf);
     mesh.position.set(x, Y, z); arena.grp.add(mesh);
     const col = { x, z, r: .85 }; kernel.colliders.push(col);
-    arena.pillars.push({ x, z, mesh, hp: 2, alive: true, regrow: 0, col, hurtT: 0 });
+    arena.pillars.push({ x, z, mesh, hp: 2, alive: true, regrow: 0, col, hurtT: 0, ring: statusRing(x, z, 1.55) });
   }
 }
 
@@ -436,10 +537,25 @@ function buildPools() {
     const prog = new THREE.Mesh(new THREE.CircleGeometry(1, 40),
       new THREE.MeshBasicMaterial({ color: 0xff8a5e, transparent: true, opacity: .45,
         depthWrite: false, side: THREE.DoubleSide }));
-    for (const m of [fill, edge, prog]) { m.rotation.x = -Math.PI / 2; grp.add(m); }
-    prog.position.y = .012; edge.position.y = .02;
+    const sector = new THREE.Mesh(new THREE.CircleGeometry(1, 30, Math.PI / 2 - 1.05, 2.1),
+      new THREE.MeshBasicMaterial({ color: 0xff4d5e, transparent: true, opacity: .3,
+        depthWrite: false, side: THREE.DoubleSide }));
+    const sectorProg = new THREE.Mesh(new THREE.CircleGeometry(1, 30, Math.PI / 2 - 1.05, 2.1),
+      new THREE.MeshBasicMaterial({ color: 0xff8a5e, transparent: true, opacity: .55,
+        depthWrite: false, side: THREE.DoubleSide }));
+    const sectorEdge = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 30, 1, Math.PI / 2 - 1.05, 2.1),
+      new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: .95,
+        depthWrite: false, side: THREE.DoubleSide }));
+    const inner = new THREE.Mesh(new THREE.RingGeometry(.5, .545, 48),
+      new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: .8,
+        depthWrite: false, side: THREE.DoubleSide }));
+    for (const m of [fill, edge, prog, sector, sectorProg, sectorEdge, inner]) {
+      m.rotation.x = -Math.PI / 2; grp.add(m);
+    }
+    prog.position.y = .012; edge.position.y = .02; inner.position.y = .016;
+    sectorProg.position.y = .012; sectorEdge.position.y = .02;
     grp.visible = false; arena.grp.add(grp);
-    arena.telegraphs.push({ grp, fill, edge, prog, sector: null });
+    arena.telegraphs.push({ grp, fill, edge, prog, sector, sectorProg, sectorEdge, inner });
   }
   arena.pools = [];
   for (let i = 0; i < 6; i++) {
@@ -492,6 +608,61 @@ function buildPools() {
     [kernel.SPH(.09, 10, 8), kernel.M(0, .52, 0), 0xfff3c8],
   ], petalMat);
   arena.bombMesh.visible = false; arena.grp.add(arena.bombMesh);
+
+  /* P3 花瓣旋風：池化視覺（錐體＋三環＋螺旋花瓣點，一次建好重用） */
+  const whirlGrp = new THREE.Group();
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.35, 6.8, 26, 1, true),
+    new THREE.MeshBasicMaterial({ color: 0xff9ec6, transparent: true, opacity: .2,
+      depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
+  cone.rotation.x = Math.PI; cone.position.y = 3.4; whirlGrp.add(cone);
+  const whirlRings = [];
+  for (let i = 0; i < 3; i++) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1 + i * .55, .09, 8, 36),
+      new THREE.MeshBasicMaterial({ color: [0xffc4dc, 0xff8fc0, 0xffe9a8][i],
+        transparent: true, opacity: .65, depthWrite: false, blending: THREE.AdditiveBlending }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 1 + i * 1.9;
+    whirlGrp.add(ring); whirlRings.push(ring);
+  }
+  const WN = 260, wPos = new Float32Array(WN * 3), wCol = new Float32Array(WN * 3);
+  const wDat = [], cT = new THREE.Color();
+  for (let i = 0; i < WN; i++) {
+    wDat.push({ h: kernel.rng(), a: kernel.rr(0, kernel.TAU), sp: kernel.rr(2.6, 4.6) });
+    cT.set(kernel.pick([0xffc4dc, 0xff9ec6, 0xfff0f6, 0xffe9a8, 0xc4a8f0]));
+    wCol.set([cT.r, cT.g, cT.b], i * 3);
+  }
+  const wGeo = new THREE.BufferGeometry();
+  wGeo.setAttribute("position", new THREE.BufferAttribute(wPos, 3));
+  wGeo.setAttribute("color", new THREE.BufferAttribute(wCol, 3));
+  const whirlPts = new THREE.Points(wGeo, new THREE.PointsMaterial({
+    size: .34, map: kernel.tex(kernel.softC, false), vertexColors: true,
+    transparent: true, opacity: .95, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  whirlPts.frustumCulled = false; whirlGrp.add(whirlPts);
+  whirlGrp.visible = false; arena.grp.add(whirlGrp);
+  arena.whirlVis = { grp: whirlGrp, cone, rings: whirlRings, pts: whirlPts, dat: wDat };
+
+  /* 旋風路徑預警帶：箭紋長帶＋進度填充（幾何平移，scale 由起點生長） */
+  const stripTex = kernel.tex(kernel.cnv(128, 128, (g) => {
+    g.clearRect(0, 0, 128, 128);
+    g.fillStyle = "rgba(255,40,80,.58)"; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = "rgba(255,210,62,.95)"; g.fillRect(0, 0, 7, 128); g.fillRect(121, 0, 7, 128);
+    g.strokeStyle = "rgba(255,240,246,.9)"; g.lineWidth = 9; g.lineCap = "round";
+    g.beginPath(); g.moveTo(34, 88); g.lineTo(64, 44); g.lineTo(94, 88); g.stroke();
+  }));
+  stripTex.wrapS = stripTex.wrapT = THREE.RepeatWrapping;
+  const stripGeo = new THREE.PlaneGeometry(1, 1); stripGeo.translate(0, .5, 0);
+  const whirlTeleGrp = new THREE.Group();
+  const strip = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({
+    map: stripTex, transparent: true, opacity: .9, depthWrite: false, side: THREE.DoubleSide }));
+  strip.rotation.x = -Math.PI / 2; strip.material.depthTest = false; strip.renderOrder = 6;
+  whirlTeleGrp.add(strip);
+  const stripProg = new THREE.Mesh(stripGeo, new THREE.MeshBasicMaterial({
+    color: 0xff8a5e, transparent: true, opacity: .52, depthWrite: false, side: THREE.DoubleSide }));
+  stripProg.rotation.x = -Math.PI / 2; stripProg.position.y = .012;
+  stripProg.material.depthTest = false; stripProg.renderOrder = 7;
+  whirlTeleGrp.add(stripProg);
+  whirlTeleGrp.visible = false; arena.grp.add(whirlTeleGrp);
+  arena.whirlTele = { grp: whirlTeleGrp, strip, prog: stripProg, tex: stripTex };
 }
 
 /* ══════════ UI ══════════ */
@@ -501,7 +672,7 @@ function buildUI() {
   el.innerHTML = `
     <div id="bossbar">
       <div id="bossname"><b>${kernel.BOSS.name}</b><span>${kernel.BOSS.en} · 原創</span></div>
-      <div id="bosssegs">${"<div class='seg'><i></i></div>".repeat(kernel.BOSS.bars)}</div>
+      <div id="bosssegs">${"<div class='seg'><u></u><i></i></div>".repeat(kernel.BOSS.bars)}</div>
       <div id="bossphase"></div>
     </div>
     <div id="bossintro"><small>FLOOR 47 · GUARDIAN（原創）</small>
@@ -521,6 +692,8 @@ function buildUI() {
   document.body.appendChild(el);
   ui = { el, bar: el.querySelector("#bossbar"),
     segs: [...el.querySelectorAll("#bosssegs i")],
+    ghosts: [...el.querySelectorAll("#bosssegs u")],
+    segsBox: el.querySelector("#bosssegs"),
     phase: el.querySelector("#bossphase"), intro: el.querySelector("#bossintro"),
     hints: el.querySelector("#bosshints"), sw: el.querySelector("#bossswitch"),
     thr: el.querySelector("#bossthrow"), bind: el.querySelector("#bossbind"),
@@ -532,14 +705,17 @@ function buildUI() {
   el.querySelector("#brleave").addEventListener("click", e => { e.currentTarget.blur(); hideResult(); bossRetreat(true); });
   el.querySelector("#brretry").addEventListener("click", e => { e.currentTarget.blur(); hideResult(); startFight(); });
 }
-function updateBar() {
+function updateBar(instant) {
   if (!ui) return;
+  if (instant) ui.segsBox.classList.add("noanim");
   const per = kernel.BOSS.maxhp / kernel.BOSS.bars;
   ui.segs.forEach((seg, i) => {
     const f = kernel.clamp((S.hp - i * per) / per, 0, 1);
     seg.style.width = (f * 100) + "%";
+    if (ui.ghosts[i]) ui.ghosts[i].style.width = (f * 100) + "%"; // 白條 CSS 延遲追趕
     seg.parentElement.classList.toggle("empty", f <= 0);
   });
+  if (instant) requestAnimationFrame(() => ui.segsBox.classList.remove("noanim"));
   ui.bar.classList.toggle("enrage", S.phase >= 3);
   ui.phase.textContent = S.phase >= 3 ? "綻放狂暴" : S.phase === 2 ? "花粉亂舞" : "含苞待放";
 }
@@ -589,6 +765,9 @@ function clearHazards() {
   S.hazards = [];
   for (const pr of S.projectiles) pr.mesh.visible = false;
   S.projectiles = []; S.shock = null; arena.shockMesh.visible = false;
+  S.whirl = null;
+  if (arena.whirlVis) arena.whirlVis.grp.visible = false;
+  if (arena.whirlTele) arena.whirlTele.grp.visible = false;
   S.bind = null; arena.bindMesh.visible = false;
   if (P()) P().rooted = 0;
   if (S.bomb) { S.bomb = null; arena.bombMesh.visible = false; }
@@ -618,32 +797,45 @@ function resetBoss(toBud) {
   S.cool = 1.4; S.staggerT = 0; S.coreT = 0; S.coreOpen = 0; S.hurtT = 0;
   S.pos.set(A().x, A().y, A().z - 4); S.yaw = 0;
   S.state = toBud ? "dormant" : S.state; S.bloom = toBud ? 0 : S.bloom;
-  S.rewarded = false; S.fightT = 0;
+  S.rewarded = false; S.fightT = 0; S.auraBurst = 0; S.whirlCd = 0;
   arena.carpetMat.emissive.setHex(0x8a3a5e); arena.carpetMat.emissiveIntensity = .12;
   arena.headMat.emissiveIntensity = .16;
-  updateBar();
+  if (arena.crack) arena.crack.material.opacity = .16;
+  updateBar(true);
 }
 function startFight() {
   const a = A();
   resetBoss(false);
   S.active = true; S.state = "intro"; S.t = 0; S.sealTarget = 1;
-  P().iframes = Math.max(P().iframes || 0, 3.2);
-  ui.bar.classList.add("on"); ui.hints.classList.add("on");
-  ui.intro.classList.add("on");
-  setTimeout(() => ui.intro.classList.remove("on"), 3400);
+  // 重打不重播完整版：打過（勝/敗）或本場看過 → 縮短版運鏡
+  S.introRepeat = S.introDone || records.clears + records.deaths > 0;
+  S.introDur = S.introRepeat ? 1.9 : 5.4;
+  P().iframes = Math.max(P().iframes || 0, S.introDur + .6);
+  ui.bar.classList.remove("on"); ui.hints.classList.remove("on");
   kernel.flashZone("巨花競技場", "GIANT BLOOM ARENA");
   kernel.setQuest("守層 Boss（原創）", "討伐繁花女王・維奧拉，驅散花粉毒霧");
   kernel.Snd.bloom();
   kernel.burst(S.pos.x, A().y + 3.4, S.pos.z, 90, 0xffc4dc, 4.2, 2.2, .6, 2.6);
   kernel.burst(S.pos.x, A().y + 3.4, S.pos.z, 50, 0xffe6a8, 3, 2.6, .4, 3.2);
-  updateBar();
+  updateBar(true);
+  if (kernel.bossCine) {
+    kernel.bossCine.startIntro({
+      repeat: S.introRepeat,
+      onReveal: () => { ui.bar.classList.add("on"); ui.hints.classList.add("on"); },
+      onDone: () => {
+        S.introDone = true;
+        if (S.state === "intro") { S.state = "idle"; S.t = 0; S.cool = 1.1; }
+      },
+    });
+  } else { ui.bar.classList.add("on"); ui.hints.classList.add("on"); }
 }
 function bossEnter() {
   const a = A();
   kernel.warpTo(0, a.z + a.r - 3.2, Math.PI);
   kernel.cam.pitch = .3; kernel.cam.dist = 11;
   startFight();
-  setTimeout(() => reiLine("藤蔓封門了！別怕，花蕊綻開時就是弱點——我會喊 Switch！"), 1400);
+  setTimeout(() => reiLine("藤蔓封門了！別怕，花蕊綻開時就是弱點——我會喊 Switch！"),
+    S.introRepeat ? 1200 : 4200);
 }
 function endFightUI() {
   S.active = false; S.sealTarget = 0;
@@ -651,6 +843,7 @@ function endFightUI() {
   ui.sw.classList.remove("on"); ui.bind.classList.remove("on");
 }
 function bossRetreat(silent) {
+  if (S.state === "dying" || S.state === "intro") return; /* 已成立擊殺/進場演出不可被撤退打斷結算 */
   endFightUI(); resetBoss(true);
   kernel.warpTo(kernel.BOSS.gate.x, kernel.BOSS.gate.z + 3.4, 0);
   kernel.setQuest("花之庭園", "在噴泉廣場走走，聽聽人們的故事");
@@ -672,10 +865,16 @@ function defeat() {
 }
 function victory() {
   S.state = "dying"; S.t = 0; S.atk = null;
-  clearHazards();
+  clearHazards(); clearTelegraphsOnly();
   for (const m of [...S.summons]) killSummon(m, true);
   kernel.Snd.shatter(); kernel.Snd.bloom();
   kernel.cam.shake = Math.min(.6, kernel.cam.shake + .35);
+  // 擊殺演出：慢動作＋鏡頭拉近（boss-cinematic）＋花瓣粒子爆發
+  if (kernel.bossCine) kernel.bossCine.startKill();
+  kernel.burst(S.pos.x, A().y + 4.2, S.pos.z, 150, 0xffc4dc, 6.5, 2.2, -.4, 2.8);
+  kernel.burst(S.pos.x, A().y + 4.2, S.pos.z, 90, 0xffe9a8, 5, 2.4, .2, 3.2);
+  kernel.shatterAt(S.pos.x, A().y + 4.2, S.pos.z, 120,
+    [0xffc4dc, 0xfff0f6, 0xff9ec6, 0xffe9a8, 0xc4a8f0], 8);
 }
 function finishVictory() {
   endFightUI(); S.state = "dead"; S.sealTarget = 0;
@@ -768,6 +967,10 @@ function doSwitch() {
 function clearTelegraphsOnly() {
   for (const h of S.hazards) if (h.phase === "tele") { h.tele.grp.visible = false; h.dead = true; }
   S.hazards = S.hazards.filter(h => !h.dead);
+  for (const tele of S.atkTele || []) if (tele) tele.grp.visible = false;
+  S.atkTele = [];
+  if (arena.whirlTele) arena.whirlTele.grp.visible = false;
+  S.whirlPath = null;
 }
 
 /* 可控物件操作 */
@@ -861,6 +1064,10 @@ function staggerBoss(dur, expose) {
 /* ══════════ 傷害結算 ══════════ */
 function damageBossRaw(dmg, label) {
   if (!S.active || S.state === "dying" || S.state === "defeat" || S.state === "intro") return 0;
+  if (S.state === "phase") { // 階段轉換短暫無敵（演出停頓）
+    kernel.spawnDmg(S.pos.x, A().y + 5.6, S.pos.z, "綻放中…", "");
+    return 0;
+  }
   S.hp = Math.max(0, S.hp - dmg); S.hurtT = .45;
   kernel.spawnDmg(S.pos.x, A().y + 5.6, S.pos.z,
     (label ? label + " " : "") + dmg, label ? "crit" : "");
@@ -874,14 +1081,18 @@ function checkPhase() {
   const f = S.hp / kernel.BOSS.maxhp;
   if (S.phase === 1 && f <= kernel.BOSS.phase2At && S.hp > 0) {
     S.phase = 2; S.atk = null; clearTelegraphsOnly();
-    S.state = "phase"; S.t = 0; S.phaseDur = 2.4;
+    S.state = "phase"; S.t = 0; S.phaseDur = 2.4; S.auraBurst = 1;
+    if (arena) { arena.carpetMat.emissive.setHex(0xa83a72); arena.carpetMat.emissiveIntensity = .22;
+      arena.headMat.emissiveIntensity = .32; }
+    if (kernel.bossCine) kernel.bossCine.phaseBanner("花粉亂舞", "PHASE 2");
     petalRain(120); kernel.Snd.bloom();
     kernel.toast("繁花女王進入「花粉亂舞」——花瓣彈幕來了！", "PHASE 2", 3000);
     reiLine("她開始撒花瓣了！看地面預警，閃避留給彈幕！");
     updateBar();
   } else if (S.phase === 2 && f <= kernel.BOSS.enrageAt && S.hp > 0) {
     S.phase = 3; S.atk = null; clearTelegraphsOnly();
-    S.state = "phase"; S.t = 0; S.phaseDur = 2.8; S.enrageTarget = 1;
+    S.state = "phase"; S.t = 0; S.phaseDur = 2.8; S.enrageTarget = 1; S.auraBurst = 1.3;
+    if (kernel.bossCine) kernel.bossCine.phaseBanner("綻放狂暴", "FINAL PHASE");
     if (arena) { arena.carpetMat.emissive.setHex(0xb81c4a); arena.carpetMat.emissiveIntensity = .34;
     arena.headMat.emissiveIntensity = .5; }
     petalRain(200); kernel.Snd.bloom(); kernel.Snd.shatter();
@@ -907,6 +1118,15 @@ function bossSwordHit(combo) {
     if (pl.hp <= 0) breakPillar(pl);
   }
   if (!S.active || S.state === "dying" || S.state === "intro") return hit;
+  if (S.state === "phase") { // 轉階段無敵：砍中只回饋不扣血
+    if (distP() < 5.0) {
+      kernel.spawnDmg(S.pos.x, A().y + 5.4, S.pos.z, "綻放中…", "");
+      kernel.burst(S.pos.x, A().y + 3.4, S.pos.z, 18, 0xffc4dc, 3.4, .7, -2, 1.2);
+      kernel.Snd.hit(false);
+      return true;
+    }
+    return hit;
+  }
   const d = distP();
   if (d > 5.0) return hit;
   if (d > 3.0 && Math.abs(kernel.angDiff(p.yaw, Math.atan2(S.pos.x - p.pos.x, S.pos.z - p.pos.z))) > 1.3) return hit;
@@ -1021,26 +1241,29 @@ function bossInteract(cand) {
 
 /* ══════════ Boss 招式（前搖 ≥0.75s＋地面預警） ══════════ */
 function getTele() { return arena.telegraphs.find(x => !x.grp.visible); }
-function showTele(x, z, r, color, sectorYaw) {
+function showTele(x, z, r, color, sectorYaw, opts) {
   const tele = getTele(); if (!tele) return null;
+  opts = opts || {};
   tele.grp.visible = true;
   tele.grp.position.set(x, A().y + .1, z);
   tele.grp.scale.setScalar(r);
   tele.grp.rotation.y = sectorYaw !== undefined ? sectorYaw + Math.PI : 0;
-  if (sectorYaw !== undefined) {
-    if (!tele.sector) {
-      tele.sector = new kernel.THREE.Mesh(
-        new kernel.THREE.CircleGeometry(1, 30, Math.PI / 2 - 1.05, 2.1),
-        tele.fill.material);
-      tele.sector.rotation.x = -Math.PI / 2; tele.grp.add(tele.sector);
-    }
-    tele.sector.visible = true; tele.fill.visible = false; tele.prog.visible = false;
-  } else {
-    if (tele.sector) tele.sector.visible = false;
-    tele.fill.visible = true; tele.prog.visible = true; tele.prog.scale.setScalar(.01);
-  }
   tele.fill.material.color.setHex(color);
+  tele.fill.material.opacity = opts.fillOpacity ?? .3;
+  tele.prog.material.opacity = opts.progOpacity ?? .45;
   tele.edge.material.color.setHex(0xffd23e);
+  tele.edge.material.opacity = .95;
+  tele.inner.visible = !!opts.innerRing;   // 雙圈：內圈標示衝擊波前段到達區
+  if (sectorYaw !== undefined) {
+    tele.sector.visible = true; tele.sectorProg.visible = true; tele.sectorEdge.visible = true;
+    tele.sector.material.color.setHex(color);
+    tele.sectorProg.scale.setScalar(.01);  // 扇形進度填充（半徑生長）
+    tele.fill.visible = false; tele.prog.visible = false; tele.edge.visible = false;
+  } else {
+    tele.sector.visible = false; tele.sectorProg.visible = false; tele.sectorEdge.visible = false;
+    tele.fill.visible = true; tele.prog.visible = true; tele.edge.visible = true;
+    tele.prog.scale.setScalar(.01);
+  }
   return tele;
 }
 function hintOnce(key, text) {
@@ -1053,6 +1276,7 @@ const ATK = {
   summon:  { wind: 1.05, rec: 2.1 },
   barrage: { wind: .95, rec: 2.0 },
   shock:   { wind: 1.15, rec: 2.3 },
+  whirl:   { wind: 1.05, rec: 2.2 },
 };
 function startAttack(kind) {
   const def = ATK[kind], p = P();
@@ -1081,14 +1305,65 @@ function startAttack(kind) {
       x, z, r: 2.35, tele, pool: null });
     hintOnce("bind", "地面紫圈是藤蔓束縛——格擋沒用，K 閃避離開！");
   } else if (kind === "summon") {
-    hintOnce("summon", "她在召喚捕蠅草！先清小怪，或用花鈴暈她！");
+    // 召喚圈預警：先定落點畫圈，出招時照圈生成
+    const cap = kernel.BOSS.summonCap[S.phase - 1];
+    const n = Math.max(0, Math.min(cap - S.summons.length, S.phase >= 2 ? 2 : 1));
+    S.summonSpots = [];
+    for (let i = 0; i < n; i++) {
+      const phi = kernel.rr(0, kernel.TAU);
+      const x = A().x + Math.cos(phi) * 11, z = A().z + Math.sin(phi) * 11;
+      S.summonSpots.push({ x, z });
+      S.atkTele.push(showTele(x, z, 2.3, 0x9ae86a));
+    }
+    hintOnce("summon", "她在召喚捕蠅草！綠圈是落點——先清小怪，或用花鈴暈她！");
   } else if (kind === "barrage") {
-    hintOnce("barrage", "花瓣彈幕！橫向移動或閃避穿過去！");
+    // 落點圈預警：瞄準彈落點先畫圈，出招照圈發射
+    S.barrageTargets = [];
+    for (let i = 0; i < 3; i++) {
+      const x = p.pos.x + p.vel.x * .4 + kernel.rr(-2.4, 2.4);
+      const z = p.pos.z + p.vel.z * .4 + kernel.rr(-2.4, 2.4);
+      const cx = A().x + kernel.clamp(x - A().x, -21, 21);
+      const cz = A().z + kernel.clamp(z - A().z, -21, 21);
+      S.barrageTargets.push({ x: cx, z: cz });
+      S.atkTele.push(showTele(cx, cz, 1.8, 0xf27db4));
+    }
+    hintOnce("barrage", "花瓣彈幕！粉圈是落點——離開圈圈，橫向移動或閃避！");
   } else if (kind === "shock") {
-    S.atkTele.push(showTele(S.pos.x, S.pos.z, 14, 0xff5a7a));
-    hintOnce("shock", "綻放衝擊環貼地擴散——跳起來躲，或閃避 i-frame！");
+    // 雙圈對齊實際判定：外圈 r27=衝擊波最大範圍，內圈+進度=擴散時序
+    S.atkTele.push(showTele(S.pos.x, S.pos.z, 27, 0xff5a7a, undefined,
+      { fillOpacity: .14, progOpacity: .3, innerRing: true }));
+    hintOnce("shock", "綻放衝擊環貼地擴散到外圈——跳起來躲，或閃避 i-frame！");
+  } else if (kind === "whirl") {
+    // P3 花瓣旋風：路徑地面預警（直線帶，穿過玩家站位）
+    S.whirlCd = 16;
+    const dx = p.pos.x - S.pos.x, dz = p.pos.z - S.pos.z;
+    const dl = Math.hypot(dx, dz) || 1;
+    const dir = { x: dx / dl, z: dz / dl };
+    let len = 34;
+    // 終點夾在競技場內（r-3）
+    for (let L = 34; L > 8; L -= 2) {
+      const ex = S.pos.x + dir.x * L, ez = S.pos.z + dir.z * L;
+      if (Math.hypot(ex - A().x, ez - A().z) < A().r - 2.5) { len = L; break; }
+      len = L;
+    }
+    S.whirlPath = { x: S.pos.x, z: S.pos.z, dx: dir.x, dz: dir.z, len };
+    const wt = arena.whirlTele;
+    wt.grp.visible = true;
+    wt.grp.position.set(S.pos.x, A().y + .11, S.pos.z);
+    wt.grp.rotation.y = Math.atan2(-dir.x, -dir.z);
+    wt.strip.scale.set(4.6, len, 1);
+    wt.prog.scale.set(4.6, .01, 1);
+    wt.tex.repeat.set(1, Math.max(2, len / 4.2));
+    hintOnce("whirl", "花瓣旋風要沿箭頭路徑衝過來——離開預警帶走位！");
   }
-  kernel.Snd.pollen();
+  // 專屬前搖音效（既有 Snd 介面）
+  if (kind === "sweep") kernel.Snd.noise(.02, .3, .2, 420, 1500, 1.1);
+  else if (kind === "poison") kernel.Snd.pollen();
+  else if (kind === "bind") kernel.Snd.bite();
+  else if (kind === "summon") kernel.Snd.bloom();
+  else if (kind === "barrage") kernel.Snd.coin();
+  else if (kind === "shock") { kernel.Snd.bite(); kernel.Snd.pollen(); }
+  else if (kind === "whirl") kernel.Snd.noise(.05, .9, .22, 500, 2800, .9);
 }
 function executeAttack() {
   const kind = S.atk, p = P(), a = A();
@@ -1136,11 +1411,10 @@ function executeAttack() {
     }
     S.hazards = S.hazards.filter(h => !h.dead);
   } else if (kind === "summon") {
-    const cap = kernel.BOSS.summonCap[S.phase - 1];
-    const n = Math.min(cap - S.summons.length, S.phase >= 2 ? 2 : 1);
-    for (let i = 0; i < n; i++) {
-      const phi = kernel.rr(0, kernel.TAU);
-      const x = a.x + Math.cos(phi) * 11, z = a.z + Math.sin(phi) * 11;
+    const spots = S.summonSpots && S.summonSpots.length ? S.summonSpots
+      : [{ x: a.x + 11, z: a.z }];
+    for (const spot of spots) {
+      const x = spot.x, z = spot.z;
       const m = kernel.addMonster("flytrap", x, z, 48);
       m.hp = m.maxhp = 720; m.bossSummon = true;
       m.state = "chase"; m.alert = 1;
@@ -1150,6 +1424,15 @@ function executeAttack() {
     kernel.Snd.bloom();
   } else if (kind === "barrage") {
     launchBarrage(S.phase >= 3 ? 16 : 11);
+  } else if (kind === "whirl") {
+    arena.whirlTele.grp.visible = false;
+    const wp = S.whirlPath;
+    S.whirl = { x: wp.x, z: wp.z, dx: wp.dx, dz: wp.dz, speed: 7.2,
+      t: 0, dur: wp.len / 7.2, hitCd: 0 };
+    arena.whirlVis.grp.visible = true;
+    arena.whirlVis.grp.position.set(wp.x, a.y, wp.z);
+    kernel.Snd.noise(.03, 1.1, .3, 600, 3200, .8);
+    kernel.cam.shake = Math.min(.5, kernel.cam.shake + .18);
   } else if (kind === "shock") {
     S.shock = { r: 1.2, speed: 10.5, hitDone: false };
     arena.shockMesh.visible = true;
@@ -1169,8 +1452,12 @@ function launchBarrage(n) {
     const from = new kernel.V3(S.pos.x, a.y + 4.6, S.pos.z);
     let vel;
     if (aimed) {
-      const tgt = new kernel.V3(p.pos.x + p.vel.x * .4 + kernel.rr(-1.6, 1.6),
-        p.y + 1.2, p.pos.z + p.vel.z * .4 + kernel.rr(-1.6, 1.6));
+      const spot = S.barrageTargets && S.barrageTargets.length
+        ? S.barrageTargets[i % S.barrageTargets.length] : null;
+      const tgt = spot
+        ? new kernel.V3(spot.x + kernel.rr(-.7, .7), p.y + 1.2, spot.z + kernel.rr(-.7, .7))
+        : new kernel.V3(p.pos.x + p.vel.x * .4 + kernel.rr(-1.6, 1.6),
+            p.y + 1.2, p.pos.z + p.vel.z * .4 + kernel.rr(-1.6, 1.6));
       vel = tgt.sub(from).normalize().multiplyScalar(13.5);
       vel.y += 1.6;
     } else {
@@ -1189,6 +1476,7 @@ function chooseAttack() {
   else { add("poison", 4); add("bind", 3); if (S.phase >= 2) add("barrage", 4); }
   if (S.summons.length < cap && S.fightT > 14) add("summon", 3);
   if (S.phase >= 3) add("shock", 3);
+  if (S.phase >= 3 && S.whirlCd <= 0 && !S.whirl) add("whirl", 4); // P3 新招走位考驗
   if (S.phase >= 2 && d >= 7.8) add("barrage", 2);
   let kind = kernel.pick(pool);
   if (kind === S.lastAtk && pool.length > 2) kind = kernel.pick(pool);
@@ -1212,6 +1500,8 @@ function updateBoss(t, dt) {
   S.switchCd = Math.max(0, S.switchCd - dt);
   S.stunImmuneT = Math.max(0, S.stunImmuneT - dt);
   S.hurtT = Math.max(0, S.hurtT - dt);
+  S.whirlCd = Math.max(0, S.whirlCd - dt);
+  S.auraBurst = Math.max(0, S.auraBurst - dt * .65);
   S.coreT = Math.max(0, S.coreT - dt);
   S.enrage += ((S.enrageTarget || 0) - S.enrage) * Math.min(1, dt * 1.6);
 
@@ -1238,7 +1528,7 @@ function updateBoss(t, dt) {
   updateHazards(t, dt);
 
   if (S.active) {
-    S.fightT += dt;
+    if (S.state !== "intro") S.fightT += dt;   // 進場演出不計時
     /* 競技場邊界＋Boss 碰撞（零穿模） */
     const dc = Math.hypot(p.pos.x - a.x, p.pos.z - a.z);
     if (dc > a.r - .6) {
@@ -1274,6 +1564,7 @@ function updateBoss(t, dt) {
   /* Boss 狀態機 */
   S.t += dt;
   const pose = { bloom: .55, coreOpen: S.coreT > 0 ? 1 : .15, enrage: S.enrage,
+    phase: S.phase, auraBurst: S.auraBurst,
     hurt: S.hurtT > 0 ? S.hurtT * 1.6 : 0, lookPitch: .2 };
   let hoverY = a.y + .38 + Math.sin(t * 1.5) * .14;
   if (S.state === "dormant") {
@@ -1281,13 +1572,14 @@ function updateBoss(t, dt) {
     hoverY = a.y - .55 + Math.sin(t * .9) * .05;
     S.yaw += dt * .12;
   } else if (S.state === "intro") {
-    const k = kernel.clamp(S.t / 2.6, 0, 1), e = 1 - Math.pow(1 - k, 3);
-    pose.bloom = e * .8; pose.coreOpen = e * .5;
+    const k = kernel.clamp(S.t / S.introDur, 0, 1), e = 1 - Math.pow(1 - k, 3);
+    pose.bloom = e * .85; pose.coreOpen = e * .5;
     hoverY = kernel.lerp(a.y - .55, a.y + .38, e);
     S.yaw = kernel.angDiff(S.yaw, angToP()) * Math.min(1, dt * 2) + S.yaw;
+    P().iframes = Math.max(P().iframes || 0, .4);   // 演出中玩家不受傷
     if (Math.random() < .5) kernel.burst(S.pos.x + kernel.rr(-2, 2), a.y + kernel.rr(1, 5),
       S.pos.z + kernel.rr(-2, 2), 2, 0xffc4dc, 1.2, 1.4, .4, 1);
-    if (S.t >= 2.6) { S.state = "idle"; S.t = 0; S.cool = 1.1; }
+    if (!kernel.bossCine && S.t >= S.introDur) { S.state = "idle"; S.t = 0; S.cool = 1.1; }
   } else if (S.state === "idle") {
     pose.bloom = .55 + Math.sin(t * 1.3) * .1;
     const d = distP(), keep = S.phase >= 3 ? 6.4 : 7.6;
@@ -1297,7 +1589,7 @@ function updateBoss(t, dt) {
     if (d > keep + .6) { S.pos.x += Math.sin(toP) * sp; S.pos.z += Math.cos(toP) * sp; }
     else if (d < keep - 1.6) { S.pos.x -= Math.sin(toP) * sp * .7; S.pos.z -= Math.cos(toP) * sp * .7; }
     const dc = Math.hypot(S.pos.x - a.x, S.pos.z - a.z);
-    if (dc > 13) { S.pos.x = a.x + (S.pos.x - a.x) / dc * 13; S.pos.z = a.z + (S.pos.z - a.z) / dc * 13; }
+    if (dc > 14.5) { S.pos.x = a.x + (S.pos.x - a.x) / dc * 14.5; S.pos.z = a.z + (S.pos.z - a.z) / dc * 14.5; }
     S.cool -= dt;
     if (S.cool <= 0 && S.state === "idle") chooseAttack();
   } else if (S.state === "windup") {
@@ -1310,14 +1602,41 @@ function updateBoss(t, dt) {
       if (S.atkTele[0]) {
         S.atkTele[0].grp.position.set(S.pos.x, a.y + .1, S.pos.z);
         S.atkTele[0].grp.rotation.y = S.yaw + Math.PI;
-        S.atkTele[0].edge.material.opacity = .55 + Math.sin(t * 16) * .4;
+        S.atkTele[0].sectorEdge.material.opacity = .55 + Math.sin(t * 16) * .4;
+        S.atkTele[0].sectorProg.scale.setScalar(Math.max(.01, k)); // 扇形進度填充
       }
-    } else if (S.atk === "poison" || S.atk === "barrage" || S.atk === "summon") {
-      pose.armL = { sh: [-2.7 * k, 0, -.85], el: -.35 };
-      pose.armR = { sh: [-2.7 * k, 0, .85], el: -.35 };
-      pose.bloom = .4 + k * .55;
-      if (Math.random() < .7) kernel.burst(S.pos.x, a.y + 5.2, S.pos.z, 3,
-        S.atk === "poison" ? 0x9ae86a : 0xffc4dc, 1.6, .9, .8, 1);
+    } else if (S.atk === "poison") {
+      // 毒霧：雙臂低張如撒粉、身體後仰
+      pose.armL = { sh: [-.55 * k, 0, -1.65 * k], el: -.25 };
+      pose.armR = { sh: [-.55 * k, 0, 1.65 * k], el: -.25 };
+      pose.bloom = .4 + k * .5; pose.lean = -.18 * k;
+      if (Math.random() < .8) kernel.burst(S.pos.x, a.y + 4.6, S.pos.z, 3,
+        0x9ae86a, 2.2, 1, .6, 1.4);
+    } else if (S.atk === "barrage") {
+      // 彈幕：雙臂高舉頭頂交叉聚瓣
+      pose.armL = { sh: [-3.05 * k, 0, .35 * k], el: -.5 };
+      pose.armR = { sh: [-3.05 * k, 0, -.35 * k], el: -.5 };
+      pose.bloom = .45 + k * .55;
+      if (Math.random() < .8) kernel.burst(S.pos.x, a.y + 6.2, S.pos.z, 3,
+        0xffc4dc, 1.1, .9, -.4, 1);
+    } else if (S.atk === "summon") {
+      // 召喚：雙臂前伸下壓、俯身如按地喚芽
+      pose.armL = { sh: [-1.25 * k, 0, -.3], el: -.1 };
+      pose.armR = { sh: [-1.25 * k, 0, .3], el: -.1 };
+      pose.bloom = .38 + k * .4; pose.lean = .34 * k;
+      if (Math.random() < .7 && S.summonSpots)
+        for (const sp of S.summonSpots)
+          kernel.burst(sp.x, a.y + .4, sp.z, 2, 0xa8e8c8, .8, 1, 2.2, 1.2);
+    } else if (S.atk === "whirl") {
+      // 旋風：雙臂環繞攪動、裙瓣全開旋轉
+      const sw = Math.sin(t * 9) * .5;
+      pose.armL = { sh: [-1.9 * k + sw, 0, -1.1 * k], el: -.6 };
+      pose.armR = { sh: [-1.9 * k - sw, 0, 1.1 * k], el: -.6 };
+      pose.bloom = .5 + k * .5; pose.spin = t * 3.2 * k;
+      if (arena.whirlTele.grp.visible)
+        arena.whirlTele.prog.scale.y = Math.max(.01, S.whirlPath.len * k);
+      if (Math.random() < .8) kernel.burst(S.pos.x + kernel.rr(-2, 2), a.y + kernel.rr(1, 5),
+        S.pos.z + kernel.rr(-2, 2), 3, 0xff9ec6, 2, 1.1, .8, 1.2);
     } else if (S.atk === "bind") {
       pose.armL = { sh: [-1.5 * k, 0, -.35], el: -.15 };
       pose.armR = { sh: [.3, 0, .8], el: -.7 };
@@ -1329,6 +1648,9 @@ function updateBoss(t, dt) {
     }
     for (const h of S.hazards) if (h.phase === "tele" && h.tele)
       h.tele.prog.scale.setScalar(Math.max(.01, kernel.clamp(h.t / h.dur, 0, 1)));
+    for (const tele of S.atkTele || [])
+      if (tele && tele.grp.visible && tele.prog.visible)
+        tele.prog.scale.setScalar(Math.max(.01, k));
     if (S.t >= S.atkDur) executeAttack();
   } else if (S.state === "attack") {
     const k = kernel.clamp(S.t / S.atkDur, 0, 1);
@@ -1336,10 +1658,22 @@ function updateBoss(t, dt) {
     if (S.atk === "sweep") {
       pose.armR = { sh: [kernel.lerp(-2.7, -.5, k), 0, kernel.lerp(1.15, -1.5, k)], el: -.25 };
       pose.spin = Math.sin(k * Math.PI) * .85; pose.lean = .3 * Math.sin(k * Math.PI);
-    } else if (S.atk === "poison" || S.atk === "barrage" || S.atk === "summon") {
-      pose.armL = { sh: [kernel.lerp(-2.7, -.9, k), 0, -.6], el: -.5 };
-      pose.armR = { sh: [kernel.lerp(-2.7, -.9, k), 0, .6], el: -.5 };
+    } else if (S.atk === "poison") {
+      pose.armL = { sh: [kernel.lerp(-.55, -1.5, k), 0, kernel.lerp(-1.65, -.4, k)], el: -.3 };
+      pose.armR = { sh: [kernel.lerp(-.55, -1.5, k), 0, kernel.lerp(1.65, .4, k)], el: -.3 };
+      pose.lean = .26 * Math.sin(k * Math.PI);
+    } else if (S.atk === "barrage") {
+      pose.armL = { sh: [kernel.lerp(-3.05, -.8, k), 0, -.7], el: -.4 };
+      pose.armR = { sh: [kernel.lerp(-3.05, -.8, k), 0, .7], el: -.4 };
       pose.lean = .24 * Math.sin(k * Math.PI);
+    } else if (S.atk === "summon") {
+      pose.armL = { sh: [-1.5, 0, -.45], el: -.05 };
+      pose.armR = { sh: [-1.5, 0, .45], el: -.05 };
+      pose.lean = .38;
+    } else if (S.atk === "whirl") {
+      pose.armL = { sh: [-2.2, 0, -1.3], el: -.5 };
+      pose.armR = { sh: [-2.2, 0, 1.3], el: -.5 };
+      pose.spin = t * 5; pose.bloom = 1;
     } else if (S.atk === "bind") {
       pose.armL = { sh: [-1.9, 0, -.3], el: -.1 }; pose.lean = .3;
     } else if (S.atk === "shock") {
@@ -1355,6 +1689,7 @@ function updateBoss(t, dt) {
     }
   } else if (S.state === "recover") {
     pose.bloom = .92; pose.coreOpen = 1; pose.lean = .12;
+    if (S.atk === "whirl") { pose.spin = t * 2.4; pose.coreOpen = .55; } // 引導旋風中花蕊半露
     pose.armL = { sh: [.35, 0, -.55], el: -.9 };
     pose.armR = { sh: [.35, 0, .55], el: -.9 };
     if (S.t >= S.atkDur) {
@@ -1396,7 +1731,7 @@ function updateBoss(t, dt) {
         S.pos.z + kernel.rr(-1.8, 1.8), 10, [0xffc4dc, 0xfff0f6, 0xffe9a8, 0x9fe0ff], 4.5);
       kernel.burst(S.pos.x, a.y + 3.6, S.pos.z, 14, 0xffc4dc, 3.6, 1.2, -.6, 1.6);
     }
-    if (S.t >= 3.2) { petalRain(160); finishVictory(); }
+    if (S.t >= 2.7) { petalRain(160); finishVictory(); }
   } else if (S.state === "dead") {
     pose.bloom = .06; pose.coreOpen = 0; hoverY = a.y - .55;
     rig.root.visible = false;
@@ -1404,6 +1739,13 @@ function updateBoss(t, dt) {
     pose.bloom = .7; pose.coreOpen = .3;
   }
   if (S.state !== "dead") rig.root.visible = true;
+  if (arena.crack) {  // 地面花紋裂紋跟隨＋依階段加深
+    arena.crack.position.x = S.pos.x; arena.crack.position.z = S.pos.z;
+    arena.crack.rotation.z = t * .05;
+    const target = S.state === "dormant" || S.state === "dead" ? .1
+      : [.18, .42, .68][S.phase - 1] + S.auraBurst * .25;
+    arena.crack.material.opacity += (target - arena.crack.material.opacity) * Math.min(1, dt * 2.5);
+  }
   rig.root.position.set(S.pos.x, hoverY, S.pos.z);
   rig.root.rotation.y = S.yaw;
   kernel.poseBossFlora(rig, t, dt, pose);
@@ -1478,6 +1820,42 @@ function updateHazards(t, dt) {
     if (S.bellRing.r > 22 && !S.shock) { S.bellRing = null; arena.shockMesh.visible = false; }
     else if (S.bellRing.r > 22) S.bellRing = null;
   }
+  /* P3 花瓣旋風移動（池化視覺，路徑與預警帶一致） */
+  if (S.whirl) {
+    const w = S.whirl; w.t += dt; w.hitCd = Math.max(0, w.hitCd - dt);
+    w.x += w.dx * w.speed * dt; w.z += w.dz * w.speed * dt;
+    const vis = arena.whirlVis;
+    vis.grp.position.set(w.x, a.y, w.z);
+    vis.grp.rotation.y = t * 6.5;
+    vis.cone.material.opacity = .16 + Math.sin(t * 11) * .05;
+    vis.rings.forEach((ring, i) => {
+      ring.rotation.z = t * (5 + i * 1.7);
+      const s = 1 + Math.sin(t * 7 + i * 2) * .13;
+      ring.scale.set(s, s, 1);
+    });
+    const pp = vis.pts.geometry.attributes.position;
+    vis.dat.forEach((d, i) => {
+      const h = (d.h + t * .55) % 1, ang = d.a + t * d.sp * 2.2;
+      const r = .45 + h * 2.0;
+      pp.setXYZ(i, Math.cos(ang) * r, .3 + h * 6.2, Math.sin(ang) * r);
+    });
+    pp.needsUpdate = true;
+    if (Math.random() < .85)
+      kernel.burst(w.x + kernel.rr(-2, 2), a.y + kernel.rr(.3, 2.4),
+        w.z + kernel.rr(-2, 2), 3, 0xff9ec6, 1.6, .9, 2.4, 1.2);
+    const dp = Math.hypot(p.pos.x - w.x, p.pos.z - w.z);
+    const height = p.y - kernel.groundH(p.pos.x, p.pos.z);
+    if (S.active && dp < 2.3 && height < 2.1 && w.hitCd <= 0) {
+      w.hitCd = 1.25;   // 保守：同一趟最多約兩下
+      if (bossHitPlayer(kernel.BOSS.dmg.whirl, { x: w.x, z: w.z }, { kb: 7 }))
+        hintOnce("whirlHit", "被旋風捲到了！離開預警帶，或跳躍越過低空花瓣！");
+    }
+    if (w.t >= w.dur) {
+      S.whirl = null; vis.grp.visible = false;
+      kernel.burst(w.x, a.y + 2.6, w.z, 60, 0xffc4dc, 4.4, 1.2, -.5, 1.8);
+      kernel.Snd.pollen();
+    }
+  }
   /* 花苞炸彈飛行 */
   if (S.bomb) {
     const b = S.bomb; b.t += dt; b.vel.y -= 9.8 * dt;
@@ -1546,6 +1924,29 @@ function updateProps(t, dt) {
       }
     }
   }
+  /* 機關狀態光：就緒金光呼吸／冷卻灰暗／柱子引誘窗橘光快閃 */
+  const pulse = .55 + Math.sin(t * 3.4) * .28;
+  for (const b of arena.buds) if (b.ring) {
+    b.ring.material.color.setHex(b.ready ? 0xffd98a : 0x5a5a6a);
+    b.ring.material.opacity = b.ready ? pulse : .14;
+  }
+  for (const f of arena.fountains) if (f.ring) {
+    f.ring.material.color.setHex(f.on > 0 ? 0x8ae8f8 : f.cd > 0 ? 0x5a5a6a : 0xa8e8c8);
+    f.ring.material.opacity = f.on > 0 ? .85 : f.cd > 0 ? .14 : pulse;
+  }
+  for (const b of arena.bells) if (b.ring) {
+    b.ring.material.color.setHex(b.cd > 0 ? 0x5a5a6a : 0xffe9a8);
+    b.ring.material.opacity = b.cd > 0 ? .14 : pulse;
+  }
+  for (const pl of arena.pillars) if (pl.ring) {
+    const lure = pl.alive && S.active &&
+      Math.hypot(pl.x - S.pos.x, pl.z - S.pos.z) < 8.5;
+    pl.ring.visible = pl.alive;
+    pl.ring.material.color.setHex(lure ? 0xff8a3c : 0xa8e8c8);
+    pl.ring.material.opacity = lure ? .7 + Math.sin(t * 9) * .3 : .38;
+    const s = lure ? 1.12 + Math.sin(t * 9) * .07 : 1;
+    pl.ring.scale.set(s, s, 1);
+  }
 }
 
 /* ══════════ 模組介面 ══════════ */
@@ -1604,7 +2005,9 @@ export async function init(context) {
     state: () => ({ active: S.active, state: S.state, hp: S.hp, phase: S.phase,
       atk: S.atk, coreT: +S.coreT.toFixed(2), summons: S.summons.length,
       hazards: S.hazards.length, carryBomb: S.carryBomb, records: { ...records },
-      pos: [S.pos.x, S.pos.z], playerHp: Math.round(P().hp) }),
+      pos: [S.pos.x, S.pos.z], playerHp: Math.round(P().hp),
+      cine: kernel.bossCine ? kernel.bossCine.mode() : null,
+      whirl: !!S.whirl, introRepeat: S.introRepeat }),
     enter: () => bossEnter(),
     retreat: () => bossRetreat(true),
     damage: n => damageBossRaw(n, "TEST"),

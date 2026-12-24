@@ -1,5 +1,7 @@
 # 🤝 貢獻指南（Contributing Guide）
 
+**繁體中文** | [English](./CONTRIBUTING.en.md)
+
 > AI 開發樓層前先查 [共用系統接入索引](systems/integration/README.md)。新增共用系統時同步登記適用條件、來源與驗法。
 
 > 💡 **開發分工溫馨提醒（省時省 Token）**：全塔共用系統正朝**「主程式統一掛載、主力夥伴分工開發」**方向推進（詳見 [PR #630 RFC-0011](https://github.com/waterdolphinkiller/sao-100-floors/pull/630) 與 [Discussion #700](https://github.com/waterdolphinkiller/sao-100-floors/discussions/700)）。認領樓層後，**建議優先把時間與 AI Token 投入在本層「地圖環境、城鎮／迷宮建築、場景材質細節與守層 Boss」**；通用招式、玩家骨架、武器／人物／裝備數值、通用 UI／HUD 與跨層存檔等底層系統暫不建議各自從頭重造，且**天空／天氣與基礎音樂套件已有全塔共用模組可直接套用（詳見 [Discussion #340](https://github.com/waterdolphinkiller/sao-100-floors/discussions/340)）**，無須重寫天氣或音樂引擎。等個人樓層開發告一段落後，若您有餘力與能力，也非常歡迎一起加入打造全塔共用系統！

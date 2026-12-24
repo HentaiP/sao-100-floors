@@ -18,6 +18,7 @@ import {
   SWORD_SKILL_MAP,
   DEFAULT_EQUIPPED_SKILLS
 } from './world-data.js';
+import { DISC_QUESTS } from './disc/story.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 
@@ -245,8 +246,8 @@ test('Shared puzzles wrapper instantiates all 4 Floor 015 puzzle kinds cleanly',
   }
 });
 
-test('Expansion quests (10 total) and 9 outer districts are registered cleanly', async () => {
-  assert.equal(FLOOR15_QUEST_DEFS.size, 10);
+test('Core quests (10), outer-disc quests and 9 outer districts are registered cleanly', async () => {
+  assert.equal(FLOOR15_QUEST_DEFS.size, 10 + DISC_QUESTS.length);
   const newDistricts = [
     'west_bazaar', 'nw_hamlet', 'nw_ruins', 'reef_cove',
     'windmill_town', 'ne_camp', 'se_village', 'se_lighthouse', 'south_atolls'

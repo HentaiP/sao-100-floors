@@ -12,7 +12,7 @@ export const SKY_PRESET = {
   floor: 55,
   steelCeiling: 0.48,
   palette: {
-    day:   { top: 0x1f6bc1, mid: 0x63a8e8, bot: 0xdff2ff, fog: 0xb8c4d0, sun: 0xfff0d8 }, // 晴朗雪原藍天；城內霧 #B8C4D0（往雪原插值到冷白 #DCEBF7 near45 far180）
+    day:   { top: 0x1f6bc1, mid: 0x63a8e8, bot: 0xd8e9f6, fog: 0xc7d9e8, sun: 0xfff0d8 }, // 霧色與天空底色銜接（2026-12-23 消深灰橫帶；往雪原插值冷白 #DCEBF7）
     dusk:  { top: 0x37415e, mid: 0x9a6a5e, bot: 0xd99a63, fog: 0xa88d7d, sun: 0xffa668 },
     night: { top: 0x060f1e, mid: 0x12233a, bot: 0x243144, fog: 0x131e2c, sun: 0x9fc0e8 }, // 寒星
   },
@@ -23,8 +23,8 @@ export const SKY_PRESET = {
   special: { aurora: 0.35, bloodMoon: false, denseFog: 0, meteors: 0.7, starBright: 1.1, moonScale: 1 },
   zones: [
     { x: -95, z: -10, r: 85, fogNear: 45, fogFar: 180, fog: 0xdcebf7, cover: 0.55, label: "西雪原・飄雪" },
-    { x: 95,  z: 2,   r: 80, fogNear: 55, fogFar: 230, fog: 0xd6c4a4, cover: 0.35, label: "東峽谷・塵霧" },
-    { x: 0,   z: 0,   r: 70, fogNear: 55, fogFar: 230, fog: 0xb8c4d0, cover: 0.38, label: "要塞・晴雪" },
+    { x: 95,  z: 2,   r: 80, fogNear: 55, fogFar: 230, fog: 0xd3c9b2, cover: 0.35, label: "東峽谷・塵霧" },
+    { x: 0,   z: 0,   r: 70, fogNear: 55, fogFar: 230, fog: 0xc7d9e8, cover: 0.38, label: "要塞・晴雪" },
   ],
   clock: { suffixDay: "晴雪冷風", suffixNight: "龍醒之夜" },
 };

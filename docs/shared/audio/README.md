@@ -5,6 +5,16 @@
 
 ---
 
+---
+
+## 4. 共用音效播放器（`createSharedSfx`）
+
+> 路徑：`docs/shared/audio/sfx-player.js`；授權：`MIT`（程式模組）／`CC BY-SA 4.0`（第 1 層 `.ogg` 音效，位於 `docs/demos/floor-001/audio/sfx/`，含 `global/manifest.json`，單次放置供全百層相對路徑複用）。
+
+樓層在既有 AudioContext unlock 後動態 import，建立時傳入本層音效名 → 共用檔名的 `map`，並接既有 master gain、聲音開關與音量面板。`preload()` 預載解碼；`play(name)` 成功回傳 `true`，未對應、未載入完成或載入失敗回傳 `false`，呼叫端照原程序化合成播放（fallback，不無聲）。`?sfx=local` 強制停用共用音效。環境特色音（風、蟲鳴、鐘聲等）與 TTS 建議保留各層自製，只把戰鬥／UI／腳步等通用音效換共用包。已接入：第 47／55／56 層。
+
+---
+
 ## 1. 為什麼設計 `BgmCrossfader`
 
 - **C¹ 平滑餘弦曲線淡入／淡出（Raised-Cosine Crossfade）**：在切換安全區、野外與戰鬥曲目時，起點與終點斜率皆為 0，避免生硬切歌或爆音。

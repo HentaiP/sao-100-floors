@@ -94,7 +94,7 @@ await startFloor();
 | `raiseLevel(lv)` | `lv` 要是 1～150 的整數（否則丟 `TypeError`）。只升不降：大於目前等級才寫入並回傳 `true`，小於或等於回傳 `false`。只寫等級，不動 `hp`、`hp_max`。存檔還是佔位（`save_meta.placeholder_player` 為 `true`）時，直接採用傳入的等級（可以比佔位值低），並把旗標設成 `false` |
 | `mergeSkillSlots(slots)` | `slots` 要是陣列，每項是 `{skill_id, proficiency}`，`skill_id` 為非空字串、`proficiency` 為整數（否則丟 `TypeError`）。任一項熟練度不在 0～1000 就回傳 `false`、整批不寫。依 `skill_id` 和既有技能槽合併，已存在的取較大的熟練度，新的依輸入順序接在後面；同一批裡重複的 `skill_id` 也取較大值。存檔裡原本就有重複的 `skill_id` 時，這批有碰到的 ID 會把所有同 ID 項目都寫成同一個最大值，順序和擴充欄位照舊，不合併、不刪除；沒碰到的不動。**有任何改變才回傳 `true`，完全沒變回傳 `false`** |
 | `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
-| `enterFloor()`、`clearBoss()` | 只作用在本層。`enterFloor()` 只記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層 |
+| `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 ### 角色欄位怎麼寫
@@ -122,6 +122,38 @@ if (r.ok) showBought(); // 只有 r.ok 才顯示購買完成
 **自動卸下**：`removeItem`、`removeItemAt`、`removeKeyItem` 移掉最後一件同 ID 的裝備或劇情物品，或背包裡已經沒有同 ID 的物品時，指著它的裝備欄會在同一次寫入裡設成 `null`。還有同 ID 的裝備或劇情物品時不動；`addKeyItem` 把舊資料搬進 `key_items[]` 也不動，因為玩家仍持有它（但卸下後就不能再用 `equip` 裝回）。回 `false` 或整筆被拒絕時也不動。
 
 寫回前會再檢查一次：別層的旗標、別層的 `floorNNN_world`、最上層的鍵和關鍵物品都沒有被動到，而且最後要寫的內容（含版本、修訂號）符合 `save-schema.json` 每個已定義的欄位；看不懂的擴充欄位照樣保留。不合格就整筆放棄，原本的存檔不變，`patch` 回傳 `{ ok: false, status: 'rejected', reason }`。`patch` 的回呼必須是同步函式。參數有效時，模組的方法不丟例外：存檔資料的問題回傳結果物件，儲存裝置的問題走上面的降級流程（`openSave` 收到不合法的樓層編號或 `fallback` 仍會丟出）。
+
+## 續玩位置
+
+`resumePoint(doc)` 回傳 `{ floor, scene, safe_point }` 的副本；沒有 `progression.resume`、它不是存檔目前樓層的、缺欄位或型別不對，或 `doc` 是 null 時回傳 null。
+
+`resume` 只是**建議的續玩位置**。採用前要先核對三件事，不要報錯；前兩項不符合就走自己的預設入口：
+
+- `floor` 是本層。剛從別層過來、還沒呼叫 `enterFloor()` 時，存檔的目前樓層還是別層，讀到的是別層的位置。
+- 場景名稱是本層場景表自己的鍵。用 `Object.hasOwn` 查，不要直接 `scenes[name]`，否則 `toString` 這類名稱會取到繼承來的函式。
+- 安全點屬於那個場景。場景還在、安全點卻不在時，下面的範例保留場景，`safePoint` 是 null，由樓層決定放在場景的哪裡。
+
+範例不檢查那個場景或安全點現在能不能進入，樓層要自己檢查；不能進入就走預設入口。
+
+```js
+import { openSave, resumePoint } from '../../shared/aincrad-save/save.js';
+
+// scenes 是樓層自己的場景表：{ entrance: { safePoints: {} }, camp: { safePoints: { campfire: … } } }
+function pickResume(at, floor, scenes) {
+  if (at?.floor !== floor || typeof at.scene !== 'string' || !Object.hasOwn(scenes, at.scene)) return { scene: 'entrance', safePoint: null };
+  const known = typeof at.safe_point === 'string' && Object.hasOwn(scenes[at.scene].safePoints, at.safe_point);
+  return { scene: at.scene, safePoint: known ? at.safe_point : null };
+}
+
+const FLOOR = 80;
+const save = openSave({ floor: FLOOR });
+const { doc } = await save.load();
+const start = pickResume(resumePoint(doc), FLOOR, scenes);   // resumePoint 可能回 null
+await save.patch((w) => w.enterFloor());                     // 載入時呼叫，不會洗掉本層的安全點
+
+// 玩家抵達安全點時
+await save.patch((w) => w.enterFloor({ scene: 'camp', safePoint: 'campfire' }));
+```
 
 ## 背包分頁
 
