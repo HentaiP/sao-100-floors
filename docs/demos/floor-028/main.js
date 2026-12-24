@@ -98,7 +98,7 @@ const scene = new THREE.Scene();
 // 北境高原的金色時段：背光方向是清透的天藍霧、迎著西斜的太陽偏暖杏色；霧色依視線與太陽的夾角在兩者之間，
 // 並跟天穹地平線同色（指數霧，參考第 41 層），遠景自然溶進天空
 const CLEAR_FOG = new THREE.Color(0x86a6d6), WARM_FOG = new THREE.Color(0xdcb48c), STORM_FOG = new THREE.Color(0x4f5960);
-const FOG_CLEAR = 0.0031, FOG_HALL = 0.011;
+const FOG_CLEAR = 0.0031, FOG_HALL = 0.011, FOG_COLD = Math.sqrt(3) / 90;   // FOG_COLD：外殼裡的冷霧，看得到 90 公尺左右
 const FOREST_FOG = new THREE.Color(0x3a4a3a), FOREST_SCENT = 1.5;
 scene.fog = new THREE.FogExp2(CLEAR_FOG.clone(), FOG_CLEAR);
 scene.background = CLEAR_FOG.clone();
@@ -255,6 +255,7 @@ const voice = createVoice({ isMuted: () => audio.muted, tone: (o) => tone(o) });
 function stormForecast() {
   if (S.stormPhase === 'storm') return '暴風雨中。鐘響過了，今晚誰都別出城。';
   if (S.stormPhase === 'warning') return '黑旗已升，鐘在響。還在城外的人，現在就回來。';
+  if (S.world) return '黑旗升起、三聲鐘響，就回城。看旗子，不要看天。';      // 外殼：跟世界的天氣走，沒有預報
   const next = storms.find((s) => s.start > S.weatherT + 1);
   return next ? `下一場暴風雨約在 ${fmtClock((next.start - S.weatherT) / S.speed)} 後。黑旗升起、三聲鐘響，就回城。看旗子，不要看天。` : '近期無暴風雨。看旗子，不要看天。';
 }
@@ -641,7 +642,7 @@ const S = {
   scent: 0, idleTime: 0, trail: [], lastTrailX: 0, lastTrailZ: 0,
   surface: 'grass', moving: false, running: false, rate: 0,
   indoorK: 0,
-  stormPhase: 'clear', stormAmt: 0, surgeT: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
+  stormPhase: 'clear', stormAmt: 0, surgeT: 0, world: null, simmed: false, gray: 0, mist: 0, windSlot: -1, wind: DESIGN.dominantWind, windSpeed: 6,
   nextStrike: 3, strike: null, flash: 0, shake: 0,
   markers: new Set(), markerHold: 0, maxScent: 0, caught: 0, runTime: 0, won: false, level: 0,
   tracking: false, kills: 0, blocked: false, simT: 0
@@ -1530,6 +1531,13 @@ function respawn(caught, full = false) {
   cam.yaw = 0;
 }
 
+/** 這一層自己的暴風雨時程。handed：剛從外殼交還回來。 */
+function ownStorm(handed) {
+  const ph = stormPhaseAt(S.weatherT, storms);
+  if (!handed || ph.phase === 'clear') return ph;
+  S.weatherT = ph.next.end;
+  return stormPhaseAt(S.weatherT, storms);
+}
 function updateWeather(dt) {
   S.weatherT += dt * S.speed;
   // 風向：每 15 分鐘（天氣時鐘）更新一次預報
@@ -1542,8 +1550,9 @@ function updateWeather(dt) {
   const gustBase = (DESIGN.windSpeedRange[0] + DESIGN.windSpeedRange[1]) / 2;
   const gust = gustBase + Math.sin(S.weatherT * 0.013) * 1.8 + Math.sin(performance.now() * 0.0007) * 0.7;
   S.windSpeed = Math.min(14, Math.max(DESIGN.windSpeedRange[0], gust) + S.stormAmt * 5);
-  // 暴風雨相位
-  const ph = stormPhaseAt(S.weatherT, storms);
+  // 暴風雨相位。外殼裡跟世界的天氣走（seed-world.js）；交還給這一層的時程時，不從一場雨的中間開始
+  const was = S.world, ph = (S.world = seed?.weather(dt, S.simmed ? S.stormPhase : null) ?? null) ?? ownStorm(was);
+  S.simmed = true;
   if (ph.phase !== S.stormPhase) {
     const prev = S.stormPhase;
     S.stormPhase = ph.phase;
@@ -1560,7 +1569,12 @@ function updateWeather(dt) {
   }
   S.stormUntil = ph.until; S.nextStorm = ph.next;
   const targetAmt = ph.phase === 'storm' ? 1 : 0;
-  S.stormAmt += (targetAmt - S.stormAmt) * Math.min(1, dt * 0.6);
+  S.stormAmt += (targetAmt - S.stormAmt) * (S.world?.snap ? 1 : Math.min(1, dt * 0.6));
+  if (S.world || S.gray || S.mist) {              // 陰天與冷霧：只有外殼裡會有，十幾秒慢慢變
+    const k = S.world?.snap ? 1 : Math.min(1, dt * 0.15), ease = (a, b) => (Math.abs(b - a) < 0.002 ? b : a + (b - a) * k);
+    S.gray = ease(S.gray, S.world?.gray ?? 0); S.mist = ease(S.mist, S.world?.mist ?? 0);
+    if (S.world) S.speed = 1;                     // 倒數照真的秒數
+  }
   if (S.surgeT > 0) S.surgeT = Math.max(0, S.surgeT - dt);
 }
 
@@ -1821,9 +1835,11 @@ function updateHUD() {
   $('forecast').textContent = `下次預報 ${DIR_ZH[windForSlot(S.windSlot + 1)]}風・${fmtClock((nextSlotAt - S.weatherT) / S.speed)} 後（天氣時鐘 ${fmtClock(nextSlotAt - S.weatherT)}）`;
   // 暴風雨
   let st;
-  if (S.stormPhase === 'storm') st = `⛈ 暴風雨中・剩 ${fmtClock(S.stormUntil / S.speed)}（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
+  if (S.world && S.stormPhase === 'storm') st = '⛈ 暴風雨中';                // 外殼：沒有預報，不寫還剩多久
+  else if (S.stormPhase === 'storm') st = `⛈ 暴風雨中・剩 ${fmtClock(S.stormUntil / S.speed)}（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
   else if (S.stormPhase === 'warning') st = `🔔 雨前預警・${Math.ceil(S.stormUntil / S.speed)} 秒後下雨（黑旗已升）`;
   else if (S.surgeT > 0) st = `🐺 雨停出巢潮・剩 ${Math.ceil(S.surgeT)} 秒`;
+  else if (S.world) st = `${S.world.name}・黑旗升起後 90 秒下雨`;
   else st = `下一場暴風雨：${fmtClock(S.stormUntil / S.speed)} 後預警（天氣時鐘 ${fmtClock(S.stormUntil)}）`;
   $('storm').textContent = st;
   $('storm').className = S.stormPhase === 'clear' ? (S.surgeT > 0 ? 'danger' : '') : S.stormPhase === 'warning' ? 'warn' : 'storm';
@@ -2003,7 +2019,7 @@ const NIGHT_HEMI = new THREE.Color(0x36486a), NIGHT_GROUND = new THREE.Color(0x1
 const MOON_KEY = new THREE.Color(0xa9bde6), HALL_NIGHT = new THREE.Color(0x8fa3cf);
 const _c = new THREE.Color();
 function floorColor(c, min, s) { c.r = Math.max(c.r, min.r * s); c.g = Math.max(c.g, min.g * s); c.b = Math.max(c.b, min.b * s); }
-function stormAmtForSky() { return hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55); }
+function stormAmtForSky() { return hallMode ? 0.7 + 0.3 * boss.rainAmt : Math.max(S.stormAmt, stormBuild() * 0.55, S.gray * 0.75); }
 function updateSky(t, dt) {
   if (WORLD_TIME) seed?.tick(dt);
   const ms = skyClock.tick(dt);
@@ -2057,11 +2073,11 @@ function updateHallLighting(dt) {
 }
 function updateLighting(dt) {
   if (hallMode) return updateHallLighting(dt);
-  const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45);   // 預警期間先暗一半
+  const k = S.stormAmt, kb = Math.max(k, stormBuild() * 0.45, S.gray * 0.3);   // 預警期間先暗一半
   const lx = view.mode === 'bird' ? view.fx : player.x, lz = view.mode === 'bird' ? view.fz : player.z;
   const ly = heightAt(lx, lz);
   // 雨中能見度 20 m（README）：指數霧在 20 m 處約 95% 遮蔽 → 密度 √3 / 20
-  const density = THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k);
+  const density = Math.max(THREE.MathUtils.lerp(FOG_CLEAR, Math.sqrt(3) / DESIGN.stormVisibilityM, k * k), S.mist * FOG_COLD);
   let mood;
   if (sky) {
     // 共用天空依塔鐘設定主光（太陽或月亮）、半球光與霧色；本層再疊夜間微光下限與暴風雨
@@ -2125,13 +2141,13 @@ function updateLighting(dt) {
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsN = 0;
 function frame() {
-  const dt = Math.min(0.05, clock.getDelta());
+  const real = clock.getDelta(), dt = Math.min(0.05, real), skyDt = seed?.step(real) ?? dt;      // 外殼裡：天色與天氣照真的時間走（seed-world.js 的 worldStep）
   const t = clock.elapsedTime;
   if (tour) tour.update(dt);
   if (!S.blocked && view.mode === 'walk') {        // 選單開著或鳥瞰觀測時暫停模擬（只繼續渲染）
     if (player.active && !S.won) S.runTime += dt;
     S.simT += dt;
-    if (!hallMode) updateWeather(dt);
+    if (!hallMode) updateWeather(skyDt);
     updateCombat(dt);
     updatePlayer(dt);
     updateScent(dt);
@@ -2193,7 +2209,7 @@ function frame() {
   npcs.update(t, dt, { ...wctx, px: player.x, py: heightAt(player.x, player.z), pz: player.z, hour: sky && !WORLD_TIME ? DAY.hours : skyClock.time.hours, q: quests, inn, stormText: stormForecast(), crafted: !!CR.crafted, matsReady: qW.matsReady, matText: qW.matText });
   updateQuests(dt, qW);
   updateCamera(dt);
-  updateSky(t, dt);
+  updateSky(t, skyDt);
   updateLighting(dt);
   updateBgm(dt);
   if (HALF_SHADOW) renderer.shadowMap.needsUpdate = (++shadowTick & 1) === 0;   // 低畫質：陰影隔一格更新（陰影 pass 的 draw call 減半）
@@ -2214,7 +2230,7 @@ function frame() {
 if (!SHELL || QS.has('debug')) window.__f028 = { renderer, bridges: bridgesBuilt, inn, hq, shops, forest, animals, cave, caveGo, poi, CRAFTSHOP: SHOP, grassland, quests, voice, worldBoxes: world.boxes, bgm, BGM, get sky() { return sky; }, skyClock, DAY, S, P, CR, gathers, G, openCraft, closeCraft, refreshCraft, player, packs, storms, scene, startAttack, setView, view, camera, cam, heightAt, town: world.town, npcs, boss, enterBoss, exitBoss, get hallMode() { return hallMode; }, get stormPhase() { return S.stormPhase; } };
 // 選用：嵌在 The Seed 的外殼頁裡時，可以跟五位 NPC 說話（seed-link.js；直接打開時不載入）
 const seedReady = seedLink ? Promise.resolve(seedLink).then((m) => {
-  seed = m.start({ npcs, camera, voice, clock: WORLD_TIME ? skyClock : null, block: (on) => { S.shellPause = on; keys.clear(); },
+  seed = m.start({ npcs, camera, voice, clock: WORLD_TIME ? skyClock : null, leadS: DESIGN.stormWarningLeadS, block: (on) => { S.shellPause = on; keys.clear(); },
     still: () => { keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); },      // 開口的那一刻手指可能還在拖曳
     game: BOSS_PAGE ? null : { adopt: lamps?.adopt, scene, canvas, player, cam, boxes: world.boxes, groundAt: heightAt, view, setView, menu,
       town: { z0: TOWN.z0, gate: [0, TOWN.z0 + 3] }, inInn, quests, world: questWorld, questText: () => questHtml + matText(),

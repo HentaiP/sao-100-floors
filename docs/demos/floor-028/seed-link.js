@@ -1,7 +1,7 @@
 // 第 028 層嵌在 The Seed 的外殼頁裡時才載入（網址有 ?shell=，由外殼加上）；直接打開這一層完全不會執行。
 // 登入、打字、對話與伺服器的每一個字都在外殼那一邊，這裡拿不到也不需要：只告訴外殼玩家走到誰旁邊、載入到哪裡，並聽外殼說
 // 現在跟誰說話、誰在想。說話時外殼的字疊在畫面下方，這裡把鏡頭轉過去、讓那個人留在原地。接法見 docs/shared/seed-port/README.md。
-// 時間也跟著伺服器：外殼只說現在是哪個時段（一個 id），這裡把塔鐘調到那個時段的代表時刻，天色與作息就跟著變。
+// 時段與天氣也跟著伺服器（seed-world.js）：天色、作息、黑旗與雨就跟著變。
 // AI-assisted；第 28 層原作者：@clktease。human_reviewed: false
 
 import { unlockOnTap } from '../../shared/phone/sound.js';
@@ -12,13 +12,9 @@ import { createShopKey } from './seed-craft.js';
 import { createGuide } from './seed-guide.js';
 import { createActs } from './seed-acts.js';
 import { createGoal } from './seed-goal.js';
+import { createDay, createSky, worldStep } from './seed-world.js';
 
 const NPC_KEYS = ['rin', 'helga', 'solvi', 'torg', 'gray'];  // 有人物卡的五位；代號與外殼的場景清單相同
-
-// 時段 → [代表時刻, 名稱]；名稱與外殼的狀態列相同。傍晚用 17 點：冬天這時太陽剛下山，還有餘光
-const PERIODS = { dawn: [6, '黎明'], morning: [9, '早晨'], day: [12, '白天'], noon: [12, '正午'], afternoon: [14.5, '午後'], dusk: [17, '黃昏'],
-  evening: [17, '傍晚'], night: [23, '夜晚'], midnight: [0.5, '深夜'] };
-const HOUR = 3600000;
 
 const later = {};                                            // start() 之前先收著：外殼一接上就會說
 let shell = null;
@@ -41,16 +37,17 @@ export function connect({ game }) {
 }
 
 /**
- * main.js 給的：npcs、camera、voice、block（暫停操作）、still（放開正在按、正在拖的）、clock（塔鐘；null：不跟世界時間）、game（畫面要用的，見 seed-screen.js；
+ * main.js 給的：npcs、camera、voice、block（暫停操作）、still（放開正在按、正在拖的）、clock（塔鐘；null：不跟世界的時段與天氣）、leadS（雨前幾秒升黑旗）、game（畫面要用的，見 seed-screen.js；
  * null：Boss 頁，畫面照舊）。沒有外殼就回傳 null。
  */
-export function start({ npcs, camera, voice, block, still = () => {}, clock = null, game = null }) {
+export function start({ npcs, camera, voice, block, still = () => {}, clock = null, leadS = 90, game = null }) {
   if (!shell) return null;
   const cast = new Map(npcs.list.filter((n) => NPC_KEYS.includes(n.key)).map((n) => [n.key, n]));
   const { body } = document;
   let paused = false, told = false, begun = null;              // 外殼要玩家先看別的；外殼說過話了；接著要做的事
   const go = () => { if (begun && told && !paused) { const fn = begun; begun = null; fn(); } };
-  let period = null, ahead = 0;                                // 現在的時段；塔鐘還要往前走多少毫秒
+  const day = clock && createDay({ clock, arrange: npcs.arrange }), sky = clock && game && createSky(leadS);
+  let entered = false;                                         // 場景開始走了：之後天色要慢慢變。從進門畫面進來、從 Boss 頁回來都一樣（主場景看 weather，Boss 頁沒有天氣，看 tick）
   let near = null, with_ = null;                               // 站在誰旁邊；外殼裡正在跟誰說話
   let theirs = new Set(), busy = false;                        // 外殼接手的人（可能只有五位中的幾位，其他人說原本的台詞）；現在不能談話
   const quiet = new Set();                                     // 這些人現在說的是外殼的話（在想、想好了還沒聽、正在說）：原本的招呼不出聲
@@ -109,13 +106,8 @@ export function start({ npcs, camera, voice, block, still = () => {}, clock = nu
       if (list.length || !(busy || paused)) theirs = new Set(list);
       told = true; setTimeout(go, 0);                          // 外殼接上後說的第一件事（要先看別的，在這之前就說了）
     },
-    /** 世界時間換了時段。第一次直接到位；之後天色在幾秒內走過去，人用走的。認不得的 id、玩家不在這一層（null）：維持原樣。 */
-    onTime(id) {
-      if (!clock || !Object.hasOwn(PERIODS, id ?? '') || id === period) return;
-      const first = period === null;
-      period = id;
-      if (first) { clock.setHours(PERIODS[id][0]); npcs.arrange?.(); } else ahead = ((PERIODS[id][0] - clock.time.hours + 24) % 24) * HOUR;
-    }
+    /** 世界換了時段或天氣。 */
+    onTime(phase, weather) { day?.hear(phase, entered); sky?.hear(weather); }
   };
   later.on = on;
   for (const [name, args] of later.said?.values() ?? []) on[name](...args);
@@ -128,7 +120,7 @@ export function start({ npcs, camera, voice, block, still = () => {}, clock = nu
         const { player, cam, town: { gate } } = game;
         player.heading = Math.atan2(gate[0] - player.x, gate[1] - player.z); cam.yaw = player.heading + Math.PI;
       }
-      begun = () => { if (!game) { fn(); return; } game.begin(); unlockOnTap(game.sound); if (!taught) { hinted = [game.player.x, game.player.z]; hint.hidden = false; } };
+      begun = () => { if (!game) { fn(); return; } game.begin(); if (!taught) { hinted = [game.player.x, game.player.z]; hint.hidden = false; } };
       go(); setTimeout(() => { told = true; go(); }, 5000);
     },
     /** 正在談話：鏡頭歸這裡管，回傳 true。 */
@@ -168,14 +160,16 @@ export function start({ npcs, camera, voice, block, still = () => {}, clock = nu
     get beside() { return near !== null; },
     /** 按 E：旁邊是五位之一，就由外殼打開對話（true）；其他情況交給原本的「下一句」。有一塊開著時，先收起它。 */
     takeE() { if (near !== null && pocket?.opened) { pocket.close(); return true; } return near !== null && shell.meet(near); },
-    /** 每幀：塔鐘往新的時段走，一秒兩小時。 */
-    tick(dt) {
-      if (ahead <= 0) return;
-      const step = Math.min(ahead, dt * 2 * HOUR);
-      ahead -= step;
-      clock.setMs(clock.ms + step);
+    /** 每幀：塔鐘往新的時段走。 */
+    tick(dt) { if (!game && !paused) entered = true; day?.tick(dt); },
+    timeLabel: () => day?.label() ?? '…',
+    /** 這一格真的過了多久：天色與天氣用。 */
+    step: worldStep,
+    /** 場景在走的每一幀：世界現在的天氣，null 是照這一層自己的時程。shown 見 seed-world.js 的 createSky。 */
+    weather(dt, shown) {
+      if (!entered) { entered = true; if (game) unlockOnTap(game.sound); }
+      return sky?.now(dt, shown) ?? null;
     },
-    timeLabel: () => (period ? PERIODS[period][1] : '…'),
     /** 玩家在這裡有東西會隨著離頁不見：外殼在他離開前提醒一次。 */
     carries(yes) { shell.carries(yes); }
   };

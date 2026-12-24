@@ -11,7 +11,7 @@
   if (index) body.classList.add('pocket');
   function link(rel, href, more) { var l = document.createElement('link'); l.rel = rel; l.href = href; for (var k in more) l.setAttribute(k, more[k]); document.head.appendChild(l); }
   link('stylesheet', './seed-link.css');
-  ['./seed-lite.js', './npc-bodies.js', './seed-link.js', './seed-screen.js', './seed-walls.js', './seed-acts.js', './seed-goal.js', './seed-guide.js', './seed-craft.js', '../../shared/seed-port/scene-port.js', '../../shared/phone/sound.js'].forEach(function (u) { link('modulepreload', u); });
+  ['./seed-lite.js', './npc-bodies.js', './seed-link.js', './seed-screen.js', './seed-walls.js', './seed-acts.js', './seed-goal.js', './seed-guide.js', './seed-craft.js', './seed-world.js', '../../shared/seed-port/scene-port.js', '../../shared/phone/sound.js'].forEach(function (u) { link('modulepreload', u); });
   // 蓋場景之前就用得到、或蓋好馬上要用的大檔案：程式還在下載時先開始拿（網址要和之後讀的一字不差）
   if (index) ['./models/npc-bodies.bin', '../floor-001/models/player_swordsman.glb?v=18', '../floor-001/models/weapon_straight_sword.glb?v=18', '../floor-001/textures/pbr/aincrad_sky_1k.hdr', './models/north-cliff.glb']
     .forEach(function (u) { link('preload', u, { as: 'fetch', crossorigin: 'anonymous' }); });
