@@ -301,7 +301,9 @@ export function createPacks(scene, { heightAt }) {
     for (const w of all) {
       w.mesh.group.position.set(w.x, heightAt(w.x, w.z), w.z);
       w.mesh.group.rotation.set(0, w.heading, 0);
-      w.mesh.update(w, ctx.dt, ctx.t, pctx);
+      // 外殼裡的手機（ctx.lazy）：45 公尺外的狼三格才換一次姿勢，位置照樣每格更新
+      w.lagT = (w.lagT || 0) + ctx.dt;
+      if (!(ctx.lazy && Math.hypot(w.x - px, w.z - pz) > 45 && (w.lagN = (w.lagN || 0) + 1) % 3)) { w.mesh.update(w, w.lagT, ctx.t, pctx); w.lagT = 0; }
       if (w.howl > 0) w.howl = Math.max(0, w.howl - ctx.dt);
       if (w.flash > 0) w.flash = Math.max(0, w.flash - ctx.dt * 4);
     }

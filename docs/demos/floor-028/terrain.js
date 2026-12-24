@@ -50,16 +50,20 @@ export const OUTCROPS = [
 
 // ---------- 幾何工具 ----------
 export function distToPolyline(x, z, pts) {
-  let best = Infinity, bestT = 0, bestI = 0;
+  let best = Infinity, bestT = 0, bestI = 0, far = Infinity;
   for (let i = 0; i < pts.length - 1; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+    const a = pts[i], b = pts[i + 1], ax = a[0], az = a[1], bx = b[0], bz = b[1];
+    // 這一段的外框已經比目前最近的還遠：不用細算（結果與逐段細算逐位元相同；far 多留一點點，擋掉捨入誤差）
+    const ox = ax < bx ? (x < ax ? ax - x : x > bx ? x - bx : 0) : (x < bx ? bx - x : x > ax ? x - ax : 0);
+    const oz = az < bz ? (z < az ? az - z : z > bz ? z - bz : 0) : (z < bz ? bz - z : z > az ? z - az : 0);
+    if (ox * ox + oz * oz > far) continue;
     const dx = bx - ax, dz = bz - az;
     const len2 = dx * dx + dz * dz;
     let t = ((x - ax) * dx + (z - az) * dz) / len2;
     t = Math.max(0, Math.min(1, t));
     const px = ax + dx * t, pz = az + dz * t;
     const d = Math.hypot(x - px, z - pz);
-    if (d < best) { best = d; bestT = t; bestI = i; }
+    if (d < best) { best = d; bestT = t; bestI = i; far = d * d * 1.000001 + 1e-9; }
   }
   return { d: best, i: bestI, t: bestT };
 }

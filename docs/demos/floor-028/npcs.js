@@ -40,6 +40,7 @@ function head(o) {
     if (m < 0.018) mixHex(c, o.lips || 0xa05a50, (0.018 - m) / 0.01);
     if (o.paint) o.paint(x, y, z, c);
   };
+  skinPaint.from = [o.paint, o.lips, mixHex];                  // 給烘好的人物認指紋用（npc-body.js 的 painted）
   if (o.hair) o.hair(h);                                       // 頭髮先放（之後的臉會從挖開的窗口露出來）
   h.setLayer(1);
   h.ell([0, 0.11, 0.008], [0.094 * (o.hw || 1), 0.112, 0.1], o.skin, K.SKIN, 0, undefined, skinPaint);
@@ -126,6 +127,7 @@ const CHARS = {
       if (edge < 0.035) c.multiplyScalar(0.5);
       else if (edge < 0.08 && Math.floor(y * 160 + a * 25) % 2 === 0) c.offsetHSL(0, -0.05, 0.12);
     };
+    patch.from = [PATCH, hash];
     const notebook = book(M.cover, 0.12, 0.16);
     const pencil = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.12, 6), M.wood); pencil.rotation.x = 1.2;
     const o = {

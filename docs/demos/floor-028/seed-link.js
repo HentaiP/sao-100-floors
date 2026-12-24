@@ -21,15 +21,18 @@ let shell = null;
 /** 一開始載入就接上外殼：進門畫面要知道載入到哪裡。說話的人與鏡頭等蓋好才有（start）。game：不是 Boss 頁。 */
 export function connect({ game }) {
   const keep = (name) => (...args) => { if (later.on) later.on[name](...args); else (later.said ??= new Map()).set(name === 'onThinking' || name === 'onSpeaking' ? name + args[0] : name, [name, args]); };
-  let k = null, built = false;                                 // 載入到哪裡；蓋好了沒有
+  let k = null, built = false, waiting = 0;                    // 載入到哪裡；蓋好了沒有；main.js 正在等幾樣東西
   shell = connectShell({ npcs: game ? NPC_KEYS : [], progress: game, acts: game,
     ...Object.fromEntries(['onThinking', 'onSpeaking', 'onTalk', 'onPresent', 'onTime', 'onPause'].map((n) => [n, keep(n)])) });
   if (shell && game) {
-    // 蓋不起來（沒有 WebGL、檔案沒下載到）就告訴外殼，玩家才有路可走。不是每個錯誤都要緊：三秒內還有進度就不算
-    const bad = () => { const at = k; setTimeout(() => { if (!built && k === at) shell.failed(); }, 3000); };
-    for (const type of ['error', 'unhandledrejection']) addEventListener(type, () => { if (!built) bad(); });
+    // 蓋不起來（沒有 WebGL、檔案沒下載到）就告訴外殼，玩家才有路可走。不是每個錯誤都要緊：main.js 還在等人物檔、
+    // 角色模型這些有期限的東西，就表示它活著；其他時候，三秒內還有進度就不算
+    const bad = () => { const at = k; setTimeout(() => { if (!built && !waiting && k === at) shell.failed(); }, 3000); };
+    for (const type of ['error', 'unhandledrejection']) addEventListener(type, () => { if (!built && !waiting) bad(); });
   }
-  return shell && { ...shell, progress(done) { k = done; built = done >= 1; shell.progress(done); } };
+  return shell && { ...shell, progress(done) { k = done; built = done >= 1; shell.progress(done); },
+    /** 等這樣東西的時候出的錯不算蓋不起來。 */
+    async during(promise) { waiting += 1; try { return await promise; } finally { waiting -= 1; } } };
 }
 
 /**

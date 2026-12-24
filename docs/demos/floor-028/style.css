@@ -73,6 +73,10 @@ body.clean #actPrompt{display:none}
 #info .c{color:#ffb38a}
 #loading{position:absolute;left:50%;bottom:22%;transform:translateX(-50%);font-size:12px;opacity:.7}
 #loading.hide{display:none}
+/* 只在 The Seed 的外殼裡（seed-boot.js 加上 seed-boot）：蓋好之前只有載入畫面與進度 */
+body.seed-boot>:not(#loading){visibility:hidden!important}
+body.seed-boot #loading{visibility:visible;box-sizing:border-box;inset:0;transform:none;padding:0 0 12vh;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:#10151a;color:#e8ddc4;font-size:15px;opacity:1;z-index:50}
+body.seed-boot #loading::after{content:"";width:min(260px,60vw);height:4px;border-radius:2px;background:linear-gradient(#f0c06a,#f0c06a) 0 0/var(--done,4%) 100% no-repeat,rgba(255,255,255,.16);transition:background-size .3s}
 #fps{position:absolute;right:210px;bottom:14px;font:11px ui-monospace,monospace;opacity:.5}
 /* ---- 第二版：戰鬥 HUD ---- */
 #hud-layer{position:fixed;inset:0;pointer-events:none;z-index:4}

@@ -88,6 +88,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
   const boxes = [];       // {x0, x1, z0, z1}（主城的牆與建築）
   const anim = [];        // (t, ctx) => void
   const worldTime = { value: 0 };
+  let grass = null;
   const texLoader = new THREE.TextureLoader();
   const loadTex = (name, srgb) => {
     const tex = texLoader.load(`${pbrBase}${name}`);
@@ -379,7 +380,7 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     im.count = k;
     im.receiveShadow = true;
     im.frustumCulled = false;
-    scene.add(im);
+    scene.add(im); grass = im;
   }
 
   // --- 石材（共用 PBR：castle_stone） ---
@@ -667,11 +668,12 @@ export function buildWorld(scene, { pbrBase, maxAniso = 4 }) {
     bolt.boltLine.material.opacity = amt;
   }
 
-  return { terrain, colliders, boxes, town, markers: markerObjs, strikePoints, camp, update, showStrikeWarning, showBolt, stoneMat };
+  return { terrain, grass, colliders, boxes, town, markers: markerObjs, strikePoints, camp, update, showStrikeWarning, showBolt, stoneMat };
 }
 
 // ---------- 旗面（每幀更新頂點：旗面指向下風） ----------
 function updateFlag(flag, t, ctx) {
+  if (ctx.lazy && (flag.lagN = (flag.lagN || 0) + 1) % 2 && Math.hypot(flag.mesh.matrixWorld.elements[12] - ctx.camPos.x, flag.mesh.matrixWorld.elements[14] - ctx.camPos.z) > 40) return;   // 外殼裡的手機：遠處的旗面隔一格才動
   const { mesh, base, w } = flag;
   const [fx, fz] = ctx.windFrom;
   // 旗面沿下風方向伸展：旋轉 Y 讓 +X 指向下風（-windFrom）。

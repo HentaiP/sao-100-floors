@@ -15,10 +15,11 @@ function rotInv(r) {
   return [m[0], m[4], m[8], m[1], m[5], m[9], m[2], m[6], m[10]];
 }
 const PR = {
-  sph(c, r) { return { f: (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r, bb: [c[0] - r, c[0] + r, c[1] - r, c[1] + r, c[2] - r, c[2] + r] }; },
+  sph(c, r) { return { a: [c, r], f: (x, y, z) => Math.hypot(x - c[0], y - c[1], z - c[2]) - r, bb: [c[0] - r, c[0] + r, c[1] - r, c[1] + r, c[2] - r, c[2] + r] }; },
   ell(c, r, rot) {
     const R = rotInv(rot), ext = Math.max(r[0], r[1], r[2]);
     return {
+      a: [c, r, rot || 0],
       f: (x, y, z) => {
         let X = x - c[0], Y = y - c[1], Z = z - c[2];
         if (R) { const a = R[0] * X + R[1] * Y + R[2] * Z, b = R[3] * X + R[4] * Y + R[5] * Z, d = R[6] * X + R[7] * Y + R[8] * Z; X = a; Y = b; Z = d; }
@@ -31,6 +32,7 @@ const PR = {
   cap(a, b, ra, rb = ra) {
     const bx = b[0] - a[0], by = b[1] - a[1], bz = b[2] - a[2], l2 = bx * bx + by * by + bz * bz || 1e-9, m = Math.max(ra, rb);
     return {
+      a: [a, b, ra, rb],
       f: (x, y, z) => {
         const px = x - a[0], py = y - a[1], pz = z - a[2];
         const t = clamp((px * bx + py * by + pz * bz) / l2, 0, 1);
@@ -42,6 +44,7 @@ const PR = {
   box(c, h, r = 0.01, rot) {
     const R = rotInv(rot), ext = Math.hypot(h[0], h[1], h[2]);
     return {
+      a: [c, h, r, rot || 0],
       f: (x, y, z) => {
         let X = x - c[0], Y = y - c[1], Z = z - c[2];
         if (R) { const a = R[0] * X + R[1] * Y + R[2] * Z, b = R[3] * X + R[4] * Y + R[5] * Z, d = R[6] * X + R[7] * Y + R[8] * Z; X = a; Y = b; Z = d; }
@@ -74,8 +77,11 @@ export class Sculpt {
     for (const p of this.prims) { if (!L.has(p.layer)) L.set(p.layer, []); L.get(p.layer).push(p); }
     return [...L.values()];
   }
-  /** 回傳 BufferGeometry（含 color 與 aKind）。 */
-  mesh(step) {
+  /** 這個雕塑的指紋：形狀、顏色、塗色、層次、格子大小，以及產生它的程式，差 0.001 公釐以上就是另一個。 */
+  key(step) { return `${this.prims.length}-${hash(JSON.stringify([MAKER, step, this.prims.map((p) => [p.op, p.layer, p.k, p.kind, p.col.getHex(), p.paint ? painted(p) : 0, p.a])], (_, v) => (typeof v === 'number' ? micron(v) : v)))}`; }
+  /** 回傳 BufferGeometry（含 color 與 aKind）。有烘好的（Sculpt.baked，只在外殼裡，見 seed-lite.js）就用，沒有或指紋不合就現算。 */
+  mesh(step) { return Sculpt.baked?.(this.key(step)) ?? this.sculpt(step); }
+  sculpt(step) {
     const layers = this._layers();
     const M = 0.05;
     const near = (p, x, y, z) => {
@@ -114,6 +120,28 @@ export class Sculpt {
     return g;
   }
 }
+
+/** sin、cos 的最後一位各家瀏覽器不一樣：取指紋前只留到百萬分之一。 */
+const micron = (v) => Number(v.toFixed(6));
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); };
+/** 函式的程式與它的 from（裡面再叫的函式、從外面帶進來的值），一路往下。 */
+const code = (x) => (typeof x === 'function' ? x.toString() + (x.from ?? []).map(code).join() : JSON.stringify(x) ?? '');
+/**
+ * 塗色函式的樣子：它的程式，加上在自己範圍裡每 1.8 公分實際塗出來的顏色。取樣會漏掉細的花紋，所以塗色函式用到的函式與常數
+ * 要寫在它的 from；npc-bodies.test.mjs 會檢查有沒有漏。
+ */
+function painted({ paint, bb: exact, col }) {
+  const bb = exact.map(micron);
+  const c = new THREE.Color(), n = [0, 1, 2].map((a) => Math.min(40, Math.max(2, Math.ceil((bb[a * 2 + 1] - bb[a * 2]) / 0.018)))), at = (a, i) => bb[a * 2] + (bb[a * 2 + 1] - bb[a * 2]) * (i + 0.5) / n[a];
+  let h = 2166136261;
+  for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) for (let k = 0; k < n[2]; k++) {
+    c.copy(col); paint(at(0, i), at(1, j), at(2, k), c);
+    for (const v of [c.r, c.g, c.b]) h = Math.imul(h ^ Math.round(v * 4095), 16777619);
+  }
+  return hash(code(paint)) + (h >>> 0).toString(16);
+}
+/** 把雕塑變成網格的程式本身。改了任何一段，烘好的就不能用。多用一個函式就要加進來，npc-bodies.test.mjs 會檢查。 */
+const MAKER = hash([THREE.REVISION, Sculpt.prototype._push, Sculpt.prototype.sculpt, Sculpt.prototype._layers, surfaceNets, smin, smax, clamp, rotInv, ...Object.values(PR)].join());
 
 function surfaceNets(field, step, [x0, x1], [y0, y1], [z0, z1]) {
   const nx = Math.ceil((x1 - x0) / step) + 1, ny = Math.ceil((y1 - y0) / step) + 1, nz = Math.ceil((z1 - z0) / step) + 1;

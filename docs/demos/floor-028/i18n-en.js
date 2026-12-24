@@ -532,6 +532,7 @@ export default {
   "在狼燈亭醒來（上次休息時記錄的進度）；網址加 ?fresh 從遺跡哨出發": "Woke up at the Wolflamp Inn (progress from your last rest); add ?fresh to the URL to start at the ruin outpost",
   "塔鐘": "Tower clock",
   "在左半邊往上拖曳": "Drag up on the left half",
+  "載入較久，可繼續等待或重新載入。": "Loading is taking long. Keep waiting, or reload.",
   "早晨": "Morning",
   "正午": "Noon",
   "午後": "Afternoon",

@@ -9,7 +9,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { AincradClock } from '../../shared/sky/sky-core.js';
 import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
-import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
+import { AincradSky, loadStarData, loadPreset, detectQuality } from '../../shared/sky/sky-render.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import {
   DESIGN, CHOSEN, DIR_ZH, scentRate, stepScent, scentLevel, windFromVector, bearingOf,
@@ -18,6 +18,7 @@ import {
 } from './scent-rules.js';
 import { loadCraft, saveCraft, craftStash, buildGatherPoints, decorateSword, stripHtml, craftPanelHtml } from './craft.js';
 import { createNpcs } from './npcs.js';
+import { Sculpt } from './npc-body.js';
 import { createBossFight, BOSS_FLAGS } from './boss.js';
 import { HALL, ENTRY, hallCollide, buildTrailhead } from './boss-hall.js';
 import { buildWorld, heightAt, surfaceAt, waterLevelAt, MAP_HALF, CAMP, GOAL, ROAD, STREAM, MARKERS, OUTCROPS, TOWN, inTown, FOREST, TRAIL, KILN, POND, GLADE, CAVE, POIS, OLD_TREE, SHRINE, CABINS, forestK } from './world.js';
@@ -66,11 +67,15 @@ if (SHELL) {                                          // 框裡沒有觀測塔�
     a.removeAttribute('href');
   }
 }
+// 在外殼裡：分段蓋場景、人物用烘好的身體、草與地面切塊（seed-lite.js）。直接打開這一頁時是 null，下面照原本的順序一次蓋完
 // 先接上外殼（seed-link.js 的 connect），再做任何要等的事：外殼在這一頁載入後 10 秒聽不到就當作壞了，蓋場景要比這久
 let seedLink = null, shellPort = null;
 if (SHELL && QS.get('record') !== 'tour') try { seedLink = await import('./seed-link.js'); shellPort = seedLink.connect({ game: !BOSS_PAGE }); } catch (err) {      // 這支下載失敗：照樣可以單機玩，外殼會說沒有接上
   console.warn('[f028] seed-link 載入失敗，維持單機模式', err); seedLink = null;
 }
+const lite = SHELL ? await import('./seed-lite.js') : null;
+const during = (p) => (shellPort?.during ? shellPort.during(p) : p);      // 外殼裡：正在等一樣有期限的東西（seed-link.js）
+if (lite && shellPort) lite.onStep((k) => shellPort.progress(Math.min(0.98, k)));
 const TOUR_ON = QS.get('record') === 'tour';          // 導覽錄影模式（tour.js；平常不載入）
 let tour = null;
 if (TOUR_ON) document.body.classList.add('rec', ...(BOSS_PAGE ? [] : ['clean']));   // Boss 頁留著 Boss 血條與隊伍
@@ -84,7 +89,8 @@ renderer.setSize(innerWidth, innerHeight, false);   // 畫布 CSS 由 style.css 
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = LOW ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = !LOW;
+const HALF_SHADOW = LOW || (!!lite?.PHONE && !BOSS_PAGE);   // 外殼裡的手機也隔一格更新陰影
+renderer.shadowMap.autoUpdate = !HALF_SHADOW;
 let shadowTick = 0;
 $('app').appendChild(renderer.domElement);
 
@@ -118,12 +124,19 @@ const hemi = new THREE.HemisphereLight(0xc4dcff, 0x9a7d5a, 1.15);   // 天空清
 scene.add(hemi);
 
 let skyTex = null;
-new RGBELoader().load(SHARED.skyHdr, (hdr) => {
+const skyHdr = new Promise((ok) => new RGBELoader().load(SHARED.skyHdr, (hdr) => {
   hdr.mapping = THREE.EquirectangularReflectionMapping;
   skyTex = hdr;
   scene.environment = hdr;
   scene.environmentIntensity = 0.4;
-});
+  ok();
+}, undefined, (err) => { console.error(err); ok(); }));
+// 外殼裡：燈的盞數與環境光先定下來，之後蓋好一塊就先送一塊去編著色器
+const lamps = lite?.PHONE && !BOSS_PAGE ? lite.createLamps(scene) : null;
+const warm = lite && !BOSS_PAGE ? lite.createWarmup({ renderer, scene, camera, post: !!pipeline, fixed: !!lamps }) : null;
+const SKY_TIER = warm ? detectQuality(renderer) : 'auto';   // 天空的畫質要問顯示卡是哪一種。著色器排進去之後才問，會等到全部編完才有答案（第一次玩的手機要三、四秒），所以先問好
+const built = async (k) => { lamps?.gather(); warm.send(); await lite.step(k); };
+if (warm) await lite.step(0.12);
 
 const uHallTime = { value: 0 };                      // 大廳與登山口火盆的時間（每幀更新）
 // Boss 頁用的空殼：介面與 update 呼叫照常，但不產生任何網格
@@ -131,10 +144,13 @@ const NOOP = { update() {} };
 const world = BOSS_PAGE
   ? { colliders: [], boxes: [], markers: [], strikePoints: [], town: null, update() {}, showStrikeWarning() {}, showBolt() {} }
   : buildWorld(scene, { pbrBase: SHARED.pbrBase, maxAniso: renderer.capabilities.getMaxAnisotropy() });
+let sweepGrass = null;                                // 外殼裡：每格換遠近的草葉
+if (warm) { sweepGrass = lite.thinGrass(scene, world.grass); lite.cutGround(scene, world.terrain); await during(Promise.race([skyHdr, new Promise((ok) => setTimeout(ok, 8000))])); await built(0.42); }
 const scenery = BOSS_PAGE ? NOOP : buildScenery(scene, { colliders: world.colliders });
 // 第四階段：東側「針葉人狼森林」的林相變化、地標，與森林／草原的動物
 const uForestTime = { value: 0 };
 const forest = BOSS_PAGE ? { snagTops: [], birches: [], update() {} } : buildForest(scene, { colliders: world.colliders, uTime: uForestTime });
+if (warm) await built(0.52);
 const animals = BOSS_PAGE ? { list: [], update() {}, inArc: () => [], targets: () => [], damage: () => 'hit' } : createAnimals(scene, {
   snagTops: forest.snagTops, birches: forest.birches,
   hooks: {
@@ -161,11 +177,12 @@ let sky = null;
 const SKY_BASE = { cov: 0.42, den: 0.9, exp: 1.0 };
 if (renderer.capabilities.isWebGL2 && QS.get('sky') !== 'legacy') {
   Promise.all([loadStarData(), loadPreset('./floor-028.json')]).then(([, preset]) => {
-    sky = new AincradSky({ renderer, scene, camera, preset, quality: QS.get('skyq') || 'auto' });
+    sky = new AincradSky({ renderer, scene, camera, preset, quality: QS.get('skyq') || SKY_TIER });
     Object.assign(SKY_BASE, { cov: sky.preset.clouds.coverage, den: sky.preset.clouds.density, exp: sky.preset.atmosphere.exposure });
     legacySky.dome.visible = false;
   }).catch((e) => console.warn('[f028] 共用天空載入失敗，沿用舊天穹', e));
 }
+if (warm) await built(0.58);
 if (!BOSS_PAGE) buildBackdrop(scene);
 const props = BOSS_PAGE ? NOOP : buildProps(scene, { colliders: world.colliders, stoneMat: world.stoneMat });
 // 狼之原的灌木、岩堆、羽扇豆與四個小地標（獵人營地、翻倒的貨車、狼穴、指路石）
@@ -177,6 +194,7 @@ if (trailhead) world.colliders.push(...trailhead.colliders);
 let npcShown = '';
 let seed = null;   // The Seed 的外殼（seed-link.js）：嵌在外殼頁裡（網址有 ?shell=）才載入，否則一直是 null
 const inInn = (x, z) => { const i = world.town.inn, [a, b] = i.toLocal(x, z); return Math.abs(a) < i.ix && Math.abs(b) < i.iz; };
+if (warm) { await built(0.66); Sculpt.baked = await during(lite.bodies()); }
 const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : createNpcs(scene, {
   stay: !!SHELL,
   ...(SHELL ? { apart: (x, z) => inInn(x, z) !== inInn(player.x, player.z) } : {}),
@@ -209,6 +227,7 @@ const armed = () => CR.crafted && CR.equipped;
 const gathers = BOSS_PAGE ? [] : buildGatherPoints(scene, { heightAt, colliders: world.colliders, outcrops: OUTCROPS, rand: mulberry32(2828) });
 const G = { near: null, act: null, t: 0, shown: '' };
 // 第五階段：東北角的「狼王舊巢」洞穴（cave.js）。洞內是地圖外另一處空間，洞口按 E 進出；礦脈的兩三處鐵礦併進採集點
+if (warm) await built(0.74);
 const cave = BOSS_PAGE ? null : buildCave(scene, { colliders: world.colliders, uTime: uForestTime });
 if (cave) gathers.push(...cave.gathers);
 const inCave = () => !!cave?.inside;
@@ -219,6 +238,7 @@ const bridgesBuilt = BOSS_PAGE ? null : buildBridges(scene, { colliders: world.c
 const poi = BOSS_PAGE ? null : buildPOI(scene, { colliders: world.colliders, boxes: world.boxes, uTime: uForestTime });
 // 森林裡的小木屋與住民（forest-folk.js）：樵夫埃納爾、獵人希爾德、避雨小屋
 const folk = BOSS_PAGE ? null : buildForestFolk(scene, { colliders: world.colliders, boxes: world.boxes });
+if (warm) await built(0.82);
 let craftOpen = false;
 // 旅店「狼燈亭」（B1）：門、床（休息＝存檔＋回滿 HP）、寄物箱、布告板；走近出現 #actPrompt，按 E 互動
 const SAVE = BOSS_PAGE || QS.has('fresh') ? null : loadSave();
@@ -325,8 +345,8 @@ let innShown = '';
 // ---- 洞穴：進出（淡出淡入）、手記 ----
 const caveUI = { note: false, busy: false, shown: '' };
 const caveFade = (() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .35s;z-index:40'; document.body.appendChild(d); return d; })();
-function caveLights(on) {   // 洞內關掉地面上的點光（城裡的燈、炭窯），省下每個像素的光源迴圈
-  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && !isCaveObj(o)) { if (!on) o.userData.caveOff = o.visible; o.visible = on ? (o.userData.caveOff ?? true) : false; } });
+function caveLights(on) {   // 洞內關掉地面上的點光（城裡的燈、炭窯），省下每個像素的光源迴圈。代表燈（seed-lite.js）留著：它們改去照洞裡的燈
+  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && !o.userData.stand && !isCaveObj(o)) { if (!on) o.userData.caveOff = o.visible; o.visible = on ? (o.userData.caveOff ?? true) : false; } });
 }
 const isCaveObj = (o) => { for (let p = o; p; p = p.parent) if (p === cave.root) return true; return false; };
 function caveGo(enter) {
@@ -581,7 +601,7 @@ function setSwordInHand(on) {
   sw.group.position.set(0, on && sw.hand ? -0.14 : 0, 0);
 }
 scene.add(player.group);
-loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).then(async (res) => {
+const playerReady = loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).then(async (res) => {
   if (!res) { toast(SHELL ? '角色未顯示。可重新載入再試。' : '角色模型未載入（manifest 未啟用或網路失敗）', 'warn'); return; }
   player.rig = res;
   res.group.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.receiveShadow = true; } });
@@ -606,7 +626,7 @@ loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' }).the
     decorateSword(sword.group, armed());
     setSwordInHand(false);
   }
-  if (!BOSS_PAGE) { $('loading').classList.add('hide'); shellPort?.progress(1); }
+  if (!BOSS_PAGE && !warm) $('loading').classList.add('hide');       // 外殼裡：還要等著色器編好（檔案最後）
 }).catch((err) => {                                     // 外殼裡：讀到一半失敗也說得出來；直接打開時照舊（錯誤留在主控台）
   if (!SHELL) throw err;
   console.warn('[f028] 角色模型讀取失敗', err); toast('角色未顯示。可重新載入再試。', 'warn');
@@ -1166,7 +1186,7 @@ function bossFlag() {
 // 廳內只留大廳自己的火盆與光柱：遠處營地／城內的點光關掉，省下每個像素的光源迴圈
 const _lv = new THREE.Vector3();
 function worldLights(on) {
-  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && o.getWorldPosition(_lv).z > HALL.z + 100) { if (!on) o.userData.hallOff = o.visible; o.visible = on ? (o.userData.hallOff ?? true) : false; } });
+  scene.traverse((o) => { if ((o.isPointLight || o.isSpotLight) && !o.userData.stand && o.getWorldPosition(_lv).z > HALL.z + 100) { if (!on) o.userData.hallOff = o.visible; o.visible = on ? (o.userData.hallOff ?? true) : false; } });
 }
 async function enterBoss(flagKey) {
   $('bossBrief').classList.remove('show');
@@ -2113,7 +2133,7 @@ function frame() {
       updateLightning(dt);
       const events = packs.update({
         dt, t: S.simT, player: [player.x, player.z], scent: S.scent, wind: S.wind, trail: S.trail,
-        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won && !inCave(), safe: inTownSafe(player.x, player.z) || !!seed?.talking, camera, sightM: wolfSightNow()
+        stormPhase: S.stormPhase, surge: S.surgeT > 0, playerActive: player.active && !S.won && !inCave(), safe: inTownSafe(player.x, player.z) || !!seed?.talking, camera, sightM: wolfSightNow(), lazy: !!lite?.PHONE
       });
       handlePackEvents(events);
       updateObjectives(dt);
@@ -2143,7 +2163,7 @@ function frame() {
     updateCavePrompt();
     updateInnPrompt();
   }
-  const wctx = { dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside || shops?.inside || inCave()) };
+  const wctx = { lazy: !!lite?.PHONE, dt, windFrom: windFromVector(S.wind), windSpeed: S.windSpeed, stormAmt: S.stormAmt, stormPhase: S.stormPhase, camPos: camera.position, build: stormBuild(), flash: S.flash, indoor: !!(inn?.inside || hq?.inside || shops?.inside || inCave()) };
   world.update(t, wctx);
   scenery.update(t, wctx);
   props.update(t, wctx);
@@ -2167,7 +2187,8 @@ function frame() {
   updateSky(t, dt);
   updateLighting(dt);
   updateBgm(dt);
-  if (LOW) renderer.shadowMap.needsUpdate = (++shadowTick & 1) === 0;   // 低畫質：陰影隔一格更新（陰影 pass 的 draw call 減半）
+  if (HALF_SHADOW) renderer.shadowMap.needsUpdate = (++shadowTick & 1) === 0;   // 低畫質：陰影隔一格更新（陰影 pass 的 draw call 減半）
+  sweepGrass?.(camera.position); if (lamps) { const b = view.mode === 'bird', x = b ? view.fx : player.x, z = b ? view.fz : player.z; lamps.update(x, b ? heightAt(x, z) + 1.5 : camera.position.y, z, dt); }     // 鳥瞰：照鏡頭看的地方
   if (pipeline) pipeline.render(scene, camera); else renderer.render(scene, camera);
   if (!S.blocked && view.mode === 'walk' && !document.hidden) budget.sample(performance.now()); else budget.reset();   // 自動檔：連續偏慢就降解析度
   updateHUD();
@@ -2236,7 +2257,13 @@ if (TOUR_ON) {
     if (QS.has('autoplay')) tour.start();
   });
 }
-requestAnimationFrame(frame);
+if (warm) {   // 角色到齊、著色器編好，先在載入畫面底下畫兩格，再打開
+  const wait = (p, most) => Promise.race([p, new Promise((ok) => setTimeout(ok, most))]);
+  await during(wait(playerReady, 20000)); await during(wait(lite.models(), 8000));
+  try { lamps?.gather(); warm.send(true); await lite.step(0.92); await during(warm.done()); } catch (err) { console.warn('[f028] 著色器沒有先編好', err); }
+  requestAnimationFrame(frame); await lite.step(0.98); await lite.step(1);
+  $('loading').classList.add('hide'); shellPort?.progress(1);
+} else requestAnimationFrame(frame);
 if (BOSS_PAGE || TOUR_ON || QS.get('from') === 'boss') { /* 不走 LINK START */ }
 else if (QS.has('nologin')) showBriefing();
 else if (SHELL) (seedReady ?? Promise.resolve(null)).then((s) => (s ? s.begin(showBriefing) : showBriefing()));   // 外殼裡不出現 LINK START：它有 ID 輸入框，而在外殼裡只有本站會要玩家登入。那支檔案也不放進部署包
