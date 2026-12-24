@@ -17,14 +17,20 @@
 //                                                     //   and they stay where they are, so that they are found again
 //     onPresent(npcs) {}, onTime(phase, weather) {}, onPause(on) {},
 //     onOpen(what) {},                                // the player chose your 'map', 'quests', 'bag', 'skills', 'places',
-//   });                                               //   'weather' or 'settings' in the shell's menu
+//                                                     //   'weather' or 'settings' in the shell's menu
+//     onGuide(on) {},                                 // whether the player wants to see where to go next: you draw it. A
+//                                                     //   shell that says this also teaches the first steps: no hints of yours
+//     steps: true,                                    // that you say what the player did (`did`), so that it can teach them
+//   });
 //   shell?.progress(0.4);                             // while you load, up to 1
 //   shell?.failed();                                  // it cannot be built (no WebGL, a file that does not come): the player gets a way out
 //   shell?.near('musician'); shell?.near(null);       // whom the player stands with; as often as you like
 //   if (shell?.meet('musician')) return;              // the talk key beside someone; false: not now, your own lines
-//   shell?.busy(true); shell?.busy(false);            // a cut scene begins and ends
+//   shell?.busy(true); shell?.busy(false);            // a cut scene begins and ends; a panel of yours is open
 //   shell?.carries(true);                             // the player has something here that is gone when the page is left: the
 //                                                     //   shell says so once, before it lets them go
+//   shell?.did('walk'); shell?.did('talk');           // they went a step; they talked to somebody of your own (not through the shell);
+//   shell?.did('quests');                             //   they opened your list of quests. Each time, not only the first
 //
 // Call it first, before models are loaded: a page that has not within ten seconds of its `load` event is taken for one
 // that is broken, and the player is told so. Every page of a scene has to, also one without anybody to talk to (npcs: []).
@@ -36,7 +42,7 @@ const VERSION = 1;
 const nothing = () => {};
 
 export function connectShell({ npcs = [], progress = false, acts = false, onThinking = nothing, onSpeaking = nothing, onTalk = nothing,
-  onPresent = nothing, onTime = nothing, onPause = nothing, onOpen = null, talkKey = 'KeyE' } = {}) {
+  onPresent = nothing, onTime = nothing, onPause = nothing, onOpen = null, onGuide = null, steps = false, talkKey = 'KeyE' } = {}) {
   let origin = null;
   try { origin = new URL(new URLSearchParams(location.search).get('shell')).origin; } catch { /* no shell */ }
   if (!origin || origin === 'null' || window.parent === window) return null;
@@ -51,6 +57,7 @@ export function connectShell({ npcs = [], progress = false, acts = false, onThin
   let carries = false;
   let beside = null;
   let done = null;
+  let broken = false;                                          // said to have failed, and no further since
 
   const say = (message) => port?.postMessage(message);
 
@@ -69,6 +76,7 @@ export function connectShell({ npcs = [], progress = false, acts = false, onThin
     } else if (type === 'time') onTime(data.phase ?? null, data.weather ?? null);
     else if (type === 'pause') onPause(on === true);
     else if (type === 'open' && typeof data.what === 'string') onOpen?.(data.what);
+    else if (type === 'guide') onGuide?.(on === true);
   }
 
   window.addEventListener('message', (event) => {
@@ -79,6 +87,7 @@ export function connectShell({ npcs = [], progress = false, acts = false, onThin
     port = event.ports[0];
     port.onmessage = hear;
     if (done !== null) say({ type: 'progress', done });
+    if (broken) say({ type: 'failed' });
     if (beside !== null) say({ type: 'near', npc: beside });
     if (busy) say({ type: 'busy', on: true });
     if (carries) say({ type: 'carries', on: true });
@@ -94,7 +103,7 @@ export function connectShell({ npcs = [], progress = false, acts = false, onThin
   }, true);
   window.addEventListener('blur', () => { held = false; waiting = null; });        // it comes up elsewhere: the shell hears that itself
   window.parent.postMessage({ seed: 'scene', type: 'ready', versions: [VERSION],
-    supports: ['near', ...(progress ? ['progress'] : []), ...(acts ? ['acts'] : []), ...(onOpen ? ['open'] : [])] }, origin);
+    supports: ['near', ...(progress ? ['progress'] : []), ...(acts ? ['acts'] : []), ...(onOpen ? ['open'] : []), ...(onGuide ? ['guide'] : []), ...(steps ? ['steps'] : [])] }, origin);
 
   return {
     /** The player wants to talk to `npc`. False: not through the shell now; use your own lines. */
@@ -107,8 +116,9 @@ export function connectShell({ npcs = [], progress = false, acts = false, onThin
     near(npc) { const next = mine.has(npc) ? npc : null; if (next !== beside) { beside = next; say({ type: 'near', npc: next }); } },
     busy(on) { if (busy !== Boolean(on)) { busy = Boolean(on); say({ type: 'busy', on: busy }); } },
     carries(on) { if (carries !== Boolean(on)) { carries = Boolean(on); say({ type: 'carries', on: carries }); } },
-    progress(share) { const next = Math.min(1, Math.max(0, share)); if (next !== done) { done = next; say({ type: 'progress', done }); } },
-    failed() { say({ type: 'failed' }); },
+    progress(share) { const next = Math.min(1, Math.max(0, share)); if (next !== done) { done = next; broken = false; say({ type: 'progress', done }); } },
+    failed() { broken = true; say({ type: 'failed' }); },
+    did(what) { say({ type: 'did', what }); },
     present: (npc) => !busy && present.has(npc),
     get open() { return open; },
   };

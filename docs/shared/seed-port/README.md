@@ -93,6 +93,8 @@ port?.progress(1);                                // 都處理完才回報 1，�
 | `onPresent(npcs)` | 通知目前可對話的代號，接上後至少一次 | 更新樓層自己的提示 |
 | `onPause(on)` | 玩家還在入口，或正在回答資料使用的詢問 | 停住角色與操作。打開外殼選單時不會通知，失去焦點時要自己放開按住的鍵 |
 | `onTime(phase, weather)` | 通知時段與天氣代號，例如 `'night'` | 切換日夜。`null` 是不知道，維持原樣 |
+| `onGuide(on)` | 選單多一列「目標提示」，通知開或關 | 自己畫目標提示，`false` 時收起 |
+| `steps: true` | 第一次來的玩家會看到新手教學 | 用 `shell?.did()` 回報玩家做了什麼 |
 
 需要時呼叫：
 
@@ -100,7 +102,8 @@ port?.progress(1);                                // 都處理完才回報 1，�
 | --- | --- |
 | `shell?.busy(true)`、`shell?.busy(false)` | 過場動畫或樓層面板開始、結束。中間不能對話 |
 | `shell?.carries(true)` | 玩家有進度會在離開時遺失，外殼會提醒一次 |
-| `shell?.failed()` | 場景打不開，例如沒有 WebGL、檔案下載失敗。玩家會看到說明與離開的方法。等收到第一次通知後再呼叫，太早會遺失 |
+| `shell?.did('walk')`、`shell?.did('talk')`、`shell?.did('quests')` | 有寫 `steps: true` 時：玩家走了幾步、跟樓層自己的 NPC 說話、打開任務欄。每次都回報，玩家可以重看教學 |
+| `shell?.failed()` | 場景打不開，例如沒有 WebGL、檔案下載失敗。玩家會看到說明與離開的方法 |
 
 ## 進場與操作
 
@@ -121,6 +124,14 @@ port?.progress(1);                                // 都處理完才回報 1，�
 **在外殼內，禁止要求玩家輸入名字、帳號或密碼，也不要仿製外殼的對話框。** 可用 `connectShell()` 的回傳值判斷，單獨開啟時為 `null`。
 
 玩家打字時不要呼叫 `focus()`。反覆搶走焦點會關閉場景，草稿不會送出。
+
+### 新手教學與目標提示（選用）
+
+兩項各自獨立，建議一起接：`steps` 是新手教學，由外殼顯示；`onGuide` 是目標提示，由樓層畫，方向要跟著鏡頭轉。
+
+- 新手教學依序是移動、對話、打開任務欄。沒寫 `onOpen` 時少最後一步。
+- 寫了 `steps` 且收到過 `onGuide`，就停用樓層自己的操作提示。兩項都比 the-seed #14 新，舊版外殼會略過，那時沿用原有提示。
+- 桌機上方 60px 留給目標提示，再往下 60px 留給教學。手機直向是 92px 與 100px。有瀏海或文字換行時會更高。
 
 ## 打包限制
 
@@ -221,4 +232,4 @@ NPC 名稱以 The Seed 的清單為準。
 
 ## 來源與授權
 
-`scene-port.js` 複製自 The Seed 的 [`clients/shell/kit/scene-port.js`](https://github.com/HentaiP/the-seed/blob/4ccd456a69a17de9252dd448e903dc221e1c2e39/clients/shell/kit/scene-port.js)，版本 `4ccd456a69a17de9252dd448e903dc221e1c2e39`，內容未改。授權為 MIT，全文見 [LICENSE](LICENSE)。請勿修改這裡的複本。
+`scene-port.js` 複製自 The Seed 的 [`clients/shell/kit/scene-port.js`](https://github.com/HentaiP/the-seed/blob/243228d2aaee8b04daa6c97e176f54d95df4ce48/clients/shell/kit/scene-port.js)，版本 `243228d2aaee8b04daa6c97e176f54d95df4ce48`，內容未改。授權為 MIT，全文見 [LICENSE](LICENSE)。請勿修改這裡的複本。
