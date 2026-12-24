@@ -89,7 +89,7 @@ export function createMenu(opts) {
         ${toggle('muted', '靜音', opts.prefs.muted)}
         ${toggle('info', '顯示數值來源表', opts.prefs.info)}
         ${row('restart', '重新開始', '路標、計時與狼群全部重置', 'seal')}
-        ${row('home', '返回百層觀測塔', '', 'tower')}`;
+        ${opts.embedded ? '' : row('home', '返回百層觀測塔', '', 'tower')}`;
     }
     return '';
   }

@@ -19,7 +19,25 @@ const tourStore = tourData && {
   getItem: key => tourData.get(key) ?? null,
   setItem: (key, value) => tourData.set(key, value)
 };
-const store = (ls) => ls ?? tourStore ?? globalThis.localStorage;
+/**
+ * 在 The Seed 的框裡（和 seed-boot.js 同樣的條件）：框沒有自己的儲存空間時，寫不進去的留在這次開啟期間，寄物、換防具照常能用。
+ * 換頁（狼之原 ↔ Boss）靠 window.name 帶著，離開場景就沒了，提示也是這樣寫。直接打開時不走這裡：寫入失敗照樣說出來。
+ */
+const shellStore = (() => {
+  const w = globalThis.window, MARK = 'f028-here:';
+  try { if (!w || w.parent === w || new URL(new URLSearchParams(globalThis.location.search).get('shell')).origin === 'null') return null; } catch { return null; }
+  let here = {};
+  try { if (w.name.startsWith(MARK)) here = JSON.parse(w.name.slice(MARK.length)) ?? {}; } catch { here = {}; }
+  const own = (key) => Object.hasOwn(here, key);
+  return {
+    getItem(key) { if (own(key)) return here[key]; try { return globalThis.localStorage.getItem(key); } catch { return null; } },
+    setItem(key, value) {
+      try { globalThis.localStorage.setItem(key, value); if (!own(key)) return; delete here[key]; } catch { here[key] = String(value); }
+      try { w.name = MARK + JSON.stringify(here); } catch { /* 換頁帶不過去，這一頁照樣能用 */ }
+    }
+  };
+})();
+const store = (ls) => ls ?? tourStore ?? shellStore ?? globalThis.localStorage;
 const readJson = (ls, key) => { try { return JSON.parse(store(ls)?.getItem(key) || 'null'); } catch { return null; } };
 const count = (v) => Math.max(0, v | 0);
 
@@ -106,11 +124,22 @@ export function restSave({ craft, stash, quest }, ls, now) {
   return { ok: goods && save, goods, save };
 }
 
+/**
+ * 玩家離開這一層會丟掉的東西有沒有：身上與箱裡的素材、逆鬃、防具，任務走到第幾步、走過的地標與擊倒的數量，拓下的舊路標。
+ * 只跟人說過話不算（任務的 met 只決定下次的招呼語）。
+ */
+export function wouldLose({ craft, stash, quest, markers = 0 }) {
+  const any = (o) => Object.values(o ?? {}).some(Boolean);
+  return !!craft.crafted || craft.gear.owned.length > 0 || any(craft.inv) || any(stash) || any(quest?.s) || any(quest?.flags) || markers > 0;
+}
+
 export const REST_OK = '在狼燈亭睡了一覺：HP 全滿、氣味洗淨，進度已記錄（下次從旅店醒來）';
+/** 在 The Seed 的外殼裡：寫得進去，但只在這次開啟期間有效（seed-port/README.md），所以不說「下次」。 */
+export const REST_OK_HERE = 'HP 全滿，氣味已洗淨。離頁後本層進度會重置。';
 export const REST_FAIL = '已休息（HP 全滿、氣味洗淨），但進度未儲存：瀏覽器的儲存空間不足或被封鎖。請騰出空間後再睡一次。';
 export const STASH_FAIL = '寄物箱沒有存進去（瀏覽器的儲存空間不足或被封鎖），素材維持原狀，可以再試一次。';
 /** 休息後的提示：只有兩筆都寫成功才說「已記錄」。回傳 [文字, toast 樣式]。 */
-export const restMessage = (r) => (r.ok ? [REST_OK, ''] : [REST_FAIL, 'warn']);
+export const restMessage = (r, inShell = false) => (r.ok ? [inShell ? REST_OK_HERE : REST_OK, ''] : [REST_FAIL, 'warn']);
 
 /**
  * 黑鋼甲冑以物易物並存檔：素材夠才換；先算副本、整筆寫入，成功才套回記憶體（craft.inv、craft.gear 原地更新）。

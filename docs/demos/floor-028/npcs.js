@@ -792,7 +792,8 @@ function buildNav(colliders, boxes, B, cell = 0.5) {
 // 白天在 2–4 個地方之間來回（loop，每站停 dwell 秒）；傍晚去狼燈亭喝一杯；夜裡回家（走到自家門口就進門不見）；
 // 黑旗（warning）與暴風雨（storm）各有躲雨的去處。赫爾嘉一直在旅店，黑旗時出門到門口點燈。
 function inHours(h, a, b) { return a <= b ? h >= a && h < b : h >= a || h < b; }
-function buildSchedules(town) {
+// late：夜裡不回家，留在狼燈亭一樓（在外殼裡用：晚上來的玩家走進旅店就找得到人；平常照舊）
+function buildSchedules(town, late = false) {
   const S = town.inn.npcSpots, sp = town.spots;
   const at = (key, x, z, fx, fz, mode = 'stand', dwell = 40) => ({ key, x, z, ry: Math.atan2(fx - x, fz - z), mode, dwell });
   const work = (key, dwell) => ({ key: 'work', x: sp[key].x, z: sp[key].z, y: sp[key].y, ry: sp[key].ry, mode: 'work', dwell });
@@ -805,6 +806,10 @@ function buildSchedules(town) {
     return { key: 'home', x: best.x, z: best.z, ry: best.ry + Math.PI, mode: 'home', dwell: 1e9 };
   };
   const home = {}; for (const k of ['gray', 'torg', 'solvi', 'rin']) home[k] = homeOf(sp[k].x, sp[k].z);
+  if (late) {
+    // 各有位置：凜與索爾維在門邊那張桌、葛雷在裡面那張、托爾格在另一側；赫爾嘉照舊在吧台、爐火與門口之間走動
+    Object.assign(home, { rin: inn(S.tableA), solvi: inn(S.tableA2), gray: inn(S.tableB), torg: inn(S.tableC) });
+  }
   const lamp = town.stormLamp.pos;
   const P = town.plazaCentre || { x: 0, z: 168 };
   // 鐵爪聯隊本部：葛雷白天會上二樓辦公室（走到本部門口就「進門」，直接出現在辦公桌後；離開時從門口走出來）
@@ -820,7 +825,7 @@ function buildSchedules(town) {
     helga: { loop: [work('helga', 95), inn(S.fire, 'warm'), inn(S.doorIn, 'stand')],
       times: [[0, 24, 'loop']], warning: at('lamp', lamp.x, lamp.z - 0.75, lamp.x, lamp.z, 'lamp', 1e9), storm: work('helga', 1e9) },
     solvi: { loop: [work('solvi', 90), at('gate', 3.4, 147.5, 3.4, 138, 'look', 35), at('plazaN', P.x + 6, P.z - 9, P.x, P.z, 'stand', 30)],
-      times: [[5, 21.5, 'loop'], [21.5, 5, home.solvi]], warning: work('solvi', 1e9), storm: home.solvi },
+      times: [[5, 21.5, 'loop'], [21.5, 5, home.solvi]], warning: work('solvi', 1e9), storm: late ? inn(S.fire, 'warm') : home.solvi },
     torg: { loop: [work('torg', 110), at('plazaE', P.x + 10, P.z + 3, P.x, P.z, 'stand', 30)],
       times: [[7, 19, 'loop'], [19, 22, inn(S.tableC)], [22, 7, home.torg]], warning: null, storm: home.torg },
     gray: { loop: [work('gray', 80), at('plazaS', P.x - 6, P.z + 8, P.x, P.z, 'look', 35), ...(office ? [office] : []), at('gate', 0.2, 148.5, 0.2, 138, 'look', 25)],
@@ -829,7 +834,9 @@ function buildSchedules(town) {
 }
 
 /** 建立五位 NPC，放到 town.spots；回傳 { update, tryTalk, list }。 */
-export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, bounds, hooks = {} }) {
+// apart(x, z)：在外殼裡用，平常一律 false。站在 (x, z) 的人跟玩家隔著牆（一個在旅店裡、一個在外面），不算在旁邊。
+// stay：在外殼裡用，平常照舊。對話中只看說話對象自己的距離，別人走得比較近不會打斷；夜裡留在旅店（buildSchedules 的 late）
+export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, bounds, hooks = {}, stay = false, apart = () => false }) {
   const list = [];
   // 打鐵火星：每次錘落在砧上噴一小撮
   const SN = 60, sPos = new Float32Array(SN * 3), sVel = new Float32Array(SN * 3), sLife = new Float32Array(SN);
@@ -843,7 +850,7 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   const stepSparks = (dt) => { for (let i = 0; i < SN; i++) { if (sLife[i] <= 0) { sPos[i * 3 + 1] = -100; continue; } sLife[i] -= dt; sVel[i * 3 + 1] -= 9 * dt; sPos[i * 3] += sVel[i * 3] * dt; sPos[i * 3 + 1] += sVel[i * 3 + 1] * dt; sPos[i * 3 + 2] += sVel[i * 3 + 2] * dt; } sGeo.attributes.position.needsUpdate = true; };
 
   const nav = buildNav(colliders, boxes, { x0: bounds.x0, x1: bounds.x1, z0: bounds.z0 - 3, z1: bounds.z1 });
-  const sched = buildSchedules(town);
+  const sched = buildSchedules(town, stay);
   const innR = town.inn, innFloor = town.spots.helga.y;
   const inInn = (x, z) => { const [lx, lz] = innR.toLocal(x, z); return Math.abs(lx) < innR.ix + 0.1 && Math.abs(lz) < innR.iz + 0.5; };
   const hq = town.hq;   // 鐵爪聯隊本部：NPC 永遠走一樓（heightAt 會跟著玩家所在的樓層變）
@@ -932,10 +939,10 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   let started = false;
   function move(npc, dt, ctx) {
     const g = npc.n.group, mv = npc.mv;
-    const want = planFor(npc, ctx);
+    const want = npc.stay && started && !mv.hidden ? mv.goal : planFor(npc, ctx);      // stay：玩家問的事還沒聽到回答，不走開（seed-link.js）
     if (want !== mv.goal) setGoal(npc, want, !started);
     let speed = 0;
-    if (!mv.hidden && !mv.arrived && !npc.talk) {
+    if (!mv.hidden && !mv.arrived && !npc.talk && !npc.stay) {
       const tgt = mv.path[mv.pi];
       let dx = tgt[0] - g.position.x, dz = tgt[1] - g.position.z;
       const d = Math.hypot(dx, dz);
@@ -1032,13 +1039,13 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   function update(t, dt, ctx) {
     stepSparks(dt);
     lastCtx = ctx;
-    let best = null, bd = 3.2;
+    let best = null, bd = 3.2, talkD = Infinity;
     for (const npc of list) {
       npc.talk = npc === talking;
       move(npc, dt, ctx);
       const g = npc.n.group, mv = npc.mv;
       if (mv.hidden) { if (npc.talk) talking = null; continue; }
-      const d = Math.abs(ctx.py - g.position.y) > 2.5 ? 99 : Math.hypot(ctx.px - g.position.x, ctx.pz - g.position.z);   // 不同樓層的 NPC 不算在旁邊
+      const d = Math.abs(ctx.py - g.position.y) > 2.5 || apart(g.position.x, g.position.z) ? 99 : Math.hypot(ctx.px - g.position.x, ctx.pz - g.position.z);   // 不同樓層的 NPC 不算在旁邊
       const near = d < 5 ? g.worldToLocal(tmp.set(ctx.px, ctx.py + 1.55, ctx.pz)).clone() : null;
       const atWork = mv.arrived && mv.goal.mode === 'work';
       // 對話中停下來轉身面向玩家（鍛冶師與隊長在砧邊／桌邊工作時只轉頭）
@@ -1054,11 +1061,13 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
         else standIdle(npc, t + npc.key.length * 1.7, near, mv.goal.mode);
       }
       npc.n.body.scale.y = 1 + 0.006 * Math.sin(t * 1.7 + npc.key.length);
+      npc.think?.(t);   // 等伺服器回應時的姿勢（seed-link.js 才會設定；平常沒有）
       npc.n.pose(dt);
       if (d < bd) { bd = d; best = npc; }
+      if (npc === talking) talkD = d;
     }
     started = true;
-    if (talking && talking !== best) { talking.line = -1; talking = null; }
+    if (talking && (stay ? !(talkD < 3.2) : talking !== best)) { talking.line = -1; talking = null; }
     onUI(best, talking, talking ? lineOf(talking, ctx) : null);
   }
   const lineOf = (npc, ctx) => { const l = npc.conv[npc.line]; return typeof l === 'function' ? l(ctx) : l; };
@@ -1076,14 +1085,19 @@ export function createNpcs(scene, { town, heightAt, onUI, colliders, boxes, boun
   }
   function tryTalk(px, pz) {
     let best = null, bd = 3.2;
-    for (const npc of list) { if (npc.mv.hidden || (lastCtx && Math.abs(lastCtx.py - npc.n.group.position.y) > 2.5)) continue; const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
+    for (const npc of list) { if (npc.mv.hidden || (lastCtx && Math.abs(lastCtx.py - npc.n.group.position.y) > 2.5) || apart(npc.n.group.position.x, npc.n.group.position.z)) continue; const d = Math.hypot(px - npc.n.group.position.x, pz - npc.n.group.position.z); if (d < bd) { bd = d; best = npc; } }
     if (!best || !lastCtx) return false;
     if (talking !== best || best.line < 0) { best.line = 0; startConv(best, lastCtx); }
     else { best.line += 1; if (best.line >= best.conv.length) { best.conv.push(...shuffle(best.info.lines)); } }
     talking = best;
     return true;
   }
-  return { update, tryTalk, list, nav };
+  /** 時間一下子跳了（在外殼裡第一次收到世界時間）：大家直接站到該在的地方，不用從中午的位置走過去。 */
+  const arrange = () => { if (!talking) started = false; };
+  // 外殼（seed-link.js）用的：走近時的一句招呼；說話時留在原地、面向玩家（null：放開）。不排台詞，但第一次見面照樣算進任務
+  const murmur = (npc) => { const l = lastCtx?.q && !lastCtx.q.met(npc.key) ? pick(npc.info.first) : greeting(npc.info, npc.mv.goal?.mode, lastCtx); return typeof l === 'function' ? l(lastCtx) : l; };
+  const hold = (npc) => { if (talking && !npc) talking.line = -1; talking = npc; if (npc) { npc.line = 0; startConv(npc, lastCtx); } };
+  return { update, tryTalk, list, nav, arrange, murmur, hold };
 }
 
 function buildShield() {

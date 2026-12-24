@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   GOODS_KEY, LEGACY_CRAFT_KEY, LEGACY_STASH_KEY, SAVE_KEY,
-  loadGoods, saveGoods, commitTransfer, commitBarter, commitWear, loadSave, restSave, restMessage, REST_OK, REST_FAIL
+  loadGoods, saveGoods, commitTransfer, commitBarter, commitWear, loadSave, restSave, restMessage, wouldLose, REST_OK, REST_OK_HERE, REST_FAIL
 } from '../docs/demos/floor-028/save-store.js';
 
 class FakeStorage {
@@ -144,6 +144,9 @@ test('休息成功：顯示已記錄，重載後任務與出生點正確', () =>
   const r = restSave({ ...loadGoods(ls), quest: quest1 }, ls, 42);
   assert.deepEqual(r, { ok: true, goods: true, save: true });
   assert.equal(restMessage(r)[0], REST_OK);
+  assert.deepEqual(restMessage(r, true), [REST_OK_HERE, '']);                        // 外殼裡只留到離開這一頁：不說「已記錄」「下次」
+  assert.ok(!/已記錄|下次/.test(REST_OK_HERE));
+  assert.equal(restMessage({ ok: false }, true)[0], REST_FAIL);
   assert.deepEqual(loadSave(ls), { v: 1, at: 'inn', savedAt: 42, quest: quest1 });
 });
 test('沒有存檔或存檔損毀：loadSave 回傳 null、loadGoods 回傳空背包', () => {
@@ -175,6 +178,44 @@ test('以物易物寫入失敗：素材不扣、防具不給', () => {
 test('存檔裡的防具清單被竄改：不認得的丟掉、沒擁有的不能穿', () => {
   const ls = new FakeStorage({ [GOODS_KEY]: JSON.stringify({ v: 2, craft: { inv: {}, gear: { owned: ['mantle', 'laser', 'mantle'], worn: ['cuirass', 'mantle'] } }, stash: {} }) });
   assert.deepEqual(loadGoods(ls).craft.gear, { owned: ['mantle'], worn: ['mantle'] });
+});
+
+// ---- The Seed 的框裡：沒有儲存空間，或寫不進去，這次遊玩照樣能用；直接打開時照樣說寫入失敗 ----
+let turn = 0;
+/** 開一頁。name 是同一個分頁帶過來的 window.name。 */
+async function page({ framed, search = '?shell=https%3A%2F%2Fplay.example', storage, name = '' }) {
+  const window = { name }; window.parent = framed ? {} : window;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, get: storage }); Object.assign(globalThis, { window, location: { search } });
+  return { window, store: await import(`../docs/demos/floor-028/save-store.js?${turn += 1}`) };
+}
+const blocked = () => { throw Object.assign(new Error('denied'), { name: 'SecurityError' }); }, full = new FakeStorage(); full.fail.add('*');
+const quest = { s: { inn: 1 }, flags: {}, met: {} };
+for (const [why, storage] of [['沒有儲存空間', blocked], ['寫不進去', () => full]]) {
+  const a = await page({ framed: true, storage }), g = a.store.loadGoods(); g.craft.inv.hide = 7;
+  test(`框裡${why}：寄物、取回、換防具、休息都成功，提示說離頁會重置`, () => {
+    assert.deepEqual(a.store.commitTransfer(g.craft, g.stash, 'in', 'hide', 4), { ok: true, moved: 4 }); assert.deepEqual([g.craft.inv.hide, g.stash.hide], [3, 4]);
+    assert.deepEqual(a.store.commitBarter(g.craft, g.stash, 'mantle'), { ok: true }); assert.deepEqual([g.craft.inv.hide, g.craft.gear.owned], [0, ['mantle']]);
+    assert.deepEqual(a.store.commitTransfer(g.craft, g.stash, 'out', 'hide', 1), { ok: true, moved: 1 }); assert.deepEqual(a.store.commitWear(g.craft, g.stash, 'mantle', false), { ok: true });
+    const r = a.store.restSave({ craft: g.craft, stash: g.stash, quest }, undefined, 42); assert.equal(r.ok, true); assert.match(a.store.restMessage(r, true)[0], /離頁後本層進度會重置/);
+  });
+  const b = await page({ framed: true, storage, name: a.window.name }), h = b.store.loadGoods();
+  test(`框裡${why}：換到 Boss 頁東西還在；重新打開這一層就是空的`, () => { assert.deepEqual([h.craft.inv.hide, h.stash.hide, h.craft.gear.owned, b.store.loadSave()?.quest], [1, 3, ['mantle'], quest]); });
+  const c = await page({ framed: true, storage }), d = await page({ framed: true, storage, name: 'f028-here:{壞掉' });
+  test(`框裡${why}：新的一次、讀不懂的 window.name 都從頭開始`, () => { for (const x of [c, d]) assert.deepEqual([total(x.store.loadGoods()), x.store.loadSave()], [0, null]); });
+  for (const [how, more] of [['直接打開', { framed: false, search: '' }], ['直接打開帶著 ?shell= 的網址', { framed: false }], ['別的頁把它放進框裡', { framed: true, search: '' }]]) {
+    const e = await page({ storage, ...more }), k = e.store.loadGoods(); k.craft.inv.hide = 7;
+    test(`${how}、${why}：照樣說失敗，數量不變`, () => { assert.deepEqual(e.store.commitTransfer(k.craft, k.stash, 'in', 'hide', 4), { ok: false, moved: 0, reason: 'write' }); assert.equal(k.craft.inv.hide, 7); assert.equal(e.store.restSave({ craft: k.craft, stash: k.stash, quest }).ok, false); assert.equal(e.window.name, ''); });
+  }
+}
+{ const real = new FakeStorage(), a = await page({ framed: true, storage: () => real }), g = a.store.loadGoods(); g.craft.inv.hide = 2;
+  test('框裡有儲存空間：照常寫進去', () => { assert.ok(a.store.saveGoods(g.craft, g.stash)); assert.equal(loadGoods(real).craft.inv.hide, 2); assert.equal(a.window.name, ''); }); }
+
+test('離開會丟掉什麼：一樣一樣看', () => {
+  const none = () => ({ craft: { inv: { hide: 0, fang: 0 }, crafted: false, gear: { owned: [], worn: [] } }, stash: { hide: 0 }, quest: { s: { inn: 0 }, flags: {}, met: {} }, markers: 0 });
+  assert.equal(wouldLose(none()), false); assert.equal(wouldLose({ ...none(), quest: null }), false);
+  for (const [why, change] of [['素材', (x) => { x.craft.inv.fang = 1; }], ['寄物箱', (x) => { x.stash.hide = 1; }], ['逆鬃', (x) => { x.craft.crafted = true; }], ['防具', (x) => { x.craft.gear.owned.push('mantle'); }],
+    ['任務走了一步', (x) => { x.quest.s.inn = 1; }], ['只踏到指路石', (x) => { x.quest.flags.waystone = true; }], ['討伐數了一隻', (x) => { x.quest.flags['guild#1'] = 1; }], ['拓下一枚舊路標', (x) => { x.markers = 1; }]]) { const x = none(); change(x); assert.equal(wouldLose(x), true, why); }
+  const met = none(); met.quest.met.rin = true; assert.equal(wouldLose(met), false, '只說過話');
 });
 
 console.log(`\n${n} tests passed`);
