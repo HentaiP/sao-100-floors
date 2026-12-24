@@ -15,16 +15,27 @@ body.pocket #viewbar{flex-wrap:wrap;padding:12px;border-radius:10px;background:r
 /* 遇到狼：血量與技能自己出現，脫離 3 秒後收起 */
 body.pocket #hpbox{box-sizing:border-box;position:absolute;inset:auto auto 84px 50%;transform:translateX(-50%);width:min(430px,calc(100vw - 32px));z-index:7}body.pocket #craftStrip{display:none}
 body.pocket.fight #skill-bar{display:flex}body.pocket #hud-layer #skill-bar{bottom:14px}@media (hover:none){body.pocket #skill-bar kbd{display:none}}
-/* 走路時的字：走近時的招呼（小字、沒有名牌）、一開始的操作提示 */
+/* 走路時的字：走近時的招呼（小字、沒有名牌）、一開始的操作提示、最近的人在哪 */
 #seedAside{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);z-index:6;margin:0;box-sizing:border-box;width:max-content;max-width:min(640px,calc(100vw - 40px));padding:3px 14px;border-radius:6px;background:rgba(8,10,14,.6);color:#f1eee6;font-size:17px;line-height:1.7;text-align:center;text-wrap:balance;pointer-events:none}
 #seedHint{position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:5;display:flex;gap:26px;padding:4px 16px;border-radius:8px;background:rgba(8,10,14,.5);color:#f1eee6;font-size:17px;white-space:nowrap;pointer-events:none}
 #seedHint kbd{display:inline-block;min-width:27px;margin-right:8px;padding:0 7px;box-sizing:border-box;border:1px solid rgba(255,255,255,.7);border-radius:5px;background:rgba(8,10,14,.5);font:600 15px/25px system-ui,sans-serif;text-align:center}
+#seedGuide{position:absolute;top:max(14px,env(safe-area-inset-top));left:0;right:0;width:fit-content;margin:0 auto;z-index:6;display:flex;gap:10px;align-items:center;box-sizing:border-box;max-width:min(760px,calc(100vw - 160px));padding:5px 18px;border-radius:22px;background:rgba(8,10,14,.72);color:#f1eee6;font-size:17px;line-height:1.6;pointer-events:none;font-variant-numeric:tabular-nums}
+#seedGuide p{margin:0;min-width:0}
+#seedGuide b{margin-right:10px;color:#e5d3a0;font-weight:600;font-size:.88em}
+#seedGuide i{flex:none;font-style:normal;color:#e5d3a0;line-height:1;transition:transform .2s}
+#seedGuide em{margin-left:10px;font-style:normal;white-space:nowrap;color:#d8d2c4}#seedGuide em:empty{display:none}
+#seedGuide [hidden]{display:none}
 /* 任務欄：這份進度只在這一頁，和故事的進度是兩回事 */
 body.pocket[data-block=quests] #questBox::before{content:"離開網頁會重置本層任務，不影響故事進度。";display:block;margin-bottom:6px;color:#d8d2c4;font-size:13.5px}
-:is(#seedAside,#seedHint)[hidden]{display:none}
-@media (max-width:700px){#seedHint{bottom:56px}}
-@media (max-height:480px){#seedAside{bottom:82px}#seedHint{bottom:24px}}
-body.fight #seedHint,body.seed-near #seedHint{display:none}
+/* 店主旁邊的「訂製」「點餐」「換防具」：在「跟誰說話」右邊；旁邊是原本的提示時疊在它上面（seed-craft.js 給高度） */
+#seedCraft{position:absolute;left:calc(50% + 118px);bottom:52px;z-index:7;min-height:52px;padding:0 18px;border:1px solid #e5d3a0;border-radius:26px;background:rgba(8,10,14,.8);color:#f1eee6;font:inherit;font-size:17px;white-space:nowrap;cursor:pointer;pointer-events:auto}
+#seedCraft kbd{display:inline-block;min-width:27px;margin-right:8px;padding:0 7px;box-sizing:border-box;border:1px solid rgba(255,255,255,.7);border-radius:5px;background:rgba(8,10,14,.5);font:600 15px/25px system-ui,sans-serif;text-align:center}
+@media (max-width:700px){#seedCraft{left:calc(50% + 90px);padding:0 14px}}@media (max-height:480px){#seedCraft{bottom:22px;min-height:48px}}
+#seedCraft.over{left:50%;transform:translateX(-50%)}
+:is(#seedAside,#seedHint,#seedGuide,#seedCraft)[hidden]{display:none}
+@media (max-width:700px){#seedGuide{margin:0 14px;max-width:calc(100vw - 88px);font-size:15px;line-height:1.4;padding:4px 14px;border-radius:14px}#seedGuide b{display:none}#seedHint{bottom:56px}}
+@media (max-height:480px){#seedGuide{font-size:15px}#seedAside{bottom:82px}#seedHint{bottom:24px}}
+body:is(.clean,.bird,.seed-talk) #seedGuide,body.pocket[data-block] #seedGuide,body.fight #seedHint,body.seed-near #seedHint{display:none}
 /* 門、床、採集，以及沒有接伺服器的人：原本的提示，放在外殼的按鈕上面。沒有鍵盤也按得到 */
 body.in-shell :is(#npcPrompt,#npcTalk,#actPrompt,#gatherPrompt){pointer-events:auto;cursor:pointer;z-index:7;touch-action:none;font-size:17px}
 body.pocket :is(#npcPrompt,#actPrompt,#gatherPrompt){bottom:52px;max-width:calc(100% - 24px);box-sizing:border-box;padding:12px 22px;border-radius:26px}

@@ -2,7 +2,7 @@
 //   createPocket      原作的介面平常都收著，由外殼的選單叫出來，一次一塊；戰鬥時血量與技能自己出現
 //   createTalkCamera  談話時鏡頭轉到看得見對方臉和上半身的地方，不進牆裡，也不被別人擋住
 //   dragThrough       手指從提示框上開始拖，也能走路、轉方向
-// 走動時鏡頭不退進牆裡在 seed-walls.js。
+// 走動時鏡頭不退進牆裡在 seed-walls.js，上方那一行「現在要做什麼」在 seed-guide.js，店主旁邊的「訂製」等在 seed-craft.js。
 // AI-assisted；第 28 層原作者：@clktease。human_reviewed: false
 
 import * as THREE from 'three';
@@ -120,8 +120,8 @@ export function createTalkCamera({ camera, scene, player, boxes, npcs, groundAt,
 /** 外殼選單的代號 → 這一層的哪一塊。map 是大地圖，skills、bag、settings 是原本的選單。 */
 const BLOCKS = { quests: 'quests', weather: 'gauge', places: 'places' };
 
-/** game：{ view, setView, menu, map, fighting }。回傳 open(代號)、close()、frame(dt)、on（是不是手機）。 */
-export function createPocket({ view, setView, menu, map, fighting }) {
+/** game：{ view, setView, menu, map, fighting }。opened(代號)：玩家打開了哪一塊。回傳 open(代號)、close()、frame(dt)、on（是不是手機）。 */
+export function createPocket({ view, setView, menu, map, fighting }, opened = () => {}) {
   const { body } = document;
   const touch = matchMedia('(hover: none) and (pointer: coarse)');
   body.classList.add('pocket');
@@ -135,6 +135,7 @@ export function createPocket({ view, setView, menu, map, fighting }) {
     block = next;
     if (next) body.dataset.block = next; else delete body.dataset.block;
     x.hidden = next === null;
+    if (next) opened(next);
   }
   const close = () => { if (block !== null) show(null); };
   x.onclick = close;

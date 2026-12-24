@@ -192,6 +192,7 @@ const trailhead = BOSS_PAGE ? null : buildTrailhead(scene, heightAt, { uTime: uH
 if (trailhead) world.colliders.push(...trailhead.colliders);
 // 黑岩關五位 NPC：走近出現提示，E 對話（再按 E 下一句），走開就結束
 let npcShown = '';
+const fKey = (words) => (SHELL && matchMedia('(hover: none) and (pointer: coarse)').matches ? '' : words);      // 外殼裡的手機沒有 F：旁邊有鈕（seed-craft.js）
 let seed = null;   // The Seed 的外殼（seed-link.js）：嵌在外殼頁裡（網址有 ?shell=）才載入，否則一直是 null
 const inInn = (x, z) => { const i = world.town.inn, [a, b] = i.toLocal(x, z); return Math.abs(a) < i.ix && Math.abs(b) < i.iz; };
 if (warm) { await built(0.66); Sculpt.baked = await during(lite.bodies()); }
@@ -199,7 +200,7 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
   stay: !!SHELL,
   ...(SHELL ? { apart: (x, z) => inInn(x, z) !== inInn(player.x, player.z) } : {}),
   town: world.town, heightAt, colliders: world.colliders, boxes: world.boxes, bounds: TOWN,
-  hooks: { onTalk: (npc) => quests.emit('talk:' + npc.key) },
+  hooks: { onTalk: (npc) => { quests.emit('talk:' + npc.key); seed?.talked(); } },
   onUI: (near, talking, text) => {
     if (seed?.onNpc(near, talking)) {                // 外殼裡的五位：提示與對話都在外殼
       if (npcShown.startsWith('T')) voice.stop();
@@ -213,9 +214,9 @@ const npcs = BOSS_PAGE ? { list: [], update() {}, tryTalk: () => false } : creat
     npcShown = key;
     const pr = document.getElementById('npcPrompt'), tk = document.getElementById('npcTalk');
     pr.hidden = !(near && !talking);
-    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : near.key === 'otto' ? '　<kbd>F</kbd> 點餐' : near.key === 'vera' ? '　<kbd>F</kbd> 換防具' : ''}`;
+    if (near && !talking) pr.innerHTML = `<kbd>E</kbd> 交談・<b>${near.info.name}</b><span>${near.info.role}</span>${fKey(near.key === 'torg' ? '　<kbd>F</kbd> 訂製' : near.key === 'otto' ? '　<kbd>F</kbd> 點餐' : near.key === 'vera' ? '　<kbd>F</kbd> 換防具' : '')}`;
     tk.hidden = !talking;
-    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : talking.key === 'otto' ? '<kbd>F</kbd> 點餐・' : talking.key === 'vera' ? '<kbd>F</kbd> 換防具・' : ''}<kbd>E</kbd> 下一句・走開結束</div>`;
+    if (talking) tk.innerHTML = `<div class="who"><b>${talking.info.name}</b><span>${talking.info.role}</span></div><p>${text}</p><div class="hint">${fKey(talking.key === 'torg' ? '<kbd>F</kbd> 訂製「逆鬃」・' : talking.key === 'otto' ? '<kbd>F</kbd> 點餐・' : talking.key === 'vera' ? '<kbd>F</kbd> 換防具・' : '')}<kbd>E</kbd> 下一句・走開結束</div>`;
   }
 });
 // NPC 會走動：碰撞圓由 npcs.js 每幀更新位置（回家進門時半徑歸零）
@@ -400,7 +401,7 @@ function pellCard(msg = '') {
     ${TRADES.map((t) => { const ok = Object.entries(t.give).every(([k, n]) => (CR.inv[k] || 0) >= n); return `<div class="inn-row trade-row"><span>${matName(t.give)} → <b>${matName(t.get)}</b><br><small>${t.note}</small></span><button data-trade="${t.id}" ${ok ? '' : 'disabled'}>交換</button></div>`; }).join('')}
     <p class="note">背包：${Object.keys(CRAFT.materials).map((k) => `${CRAFT.materials[k].name} ${CR.inv[k] || 0}`).join('・')}</p>
     ${msg ? `<p><b>${msg}</b></p>` : ''}`);
-  quests.emit('talk:pell');
+  quests.emit('talk:pell'); seed?.talked();
   document.querySelectorAll('[data-trade]').forEach((b) => { b.onclick = () => pellCard(doTrade(b.dataset.trade)); });
 }
 function doTrade(id) {
@@ -435,7 +436,7 @@ function orinCard() {
   else say = '「羊都在。天黑前我會數一次，每天都數。」';
   const reward = st === 3;
   openCard(`<h2>牧羊人歐林<span class="badge">牧羊人小屋</span></h2><p>${say}</p>`);
-  quests.emit('talk:orin');
+  quests.emit('talk:orin'); seed?.talked();
   if (reward) gainMats({ hide: 2 }, player.x, heightAt(player.x, player.z), player.z);
 }
 const FOLK = {
@@ -466,7 +467,7 @@ function folkCard(k) {
   else say = f.lines[folkTalk[k] % f.lines.length];
   folkTalk[k]++;
   openCard(`<h2>${f.name}<span class="badge">${f.badge}</span></h2><p>${say}</p>`);
-  voice.say(say, f.voice);
+  voice.say(say, f.voice); seed?.talked();
 }
 function poiAct() {
   if (!player.active || P.hp <= 0 || inCave()) return false;
@@ -2216,9 +2217,11 @@ const seedReady = seedLink ? Promise.resolve(seedLink).then((m) => {
   seed = m.start({ npcs, camera, voice, clock: WORLD_TIME ? skyClock : null, block: (on) => { S.shellPause = on; keys.clear(); },
     still: () => { keys.clear(); dragId = null; clickStart = null; Object.assign(touchMove, { id: null, x: 0, y: 0 }); },      // 開口的那一刻手指可能還在拖曳
     game: BOSS_PAGE ? null : { adopt: lamps?.adopt, scene, canvas, player, cam, boxes: world.boxes, groundAt: heightAt, view, setView, menu,
-      town: { gate: [0, TOWN.z0 + 3] },
+      town: { z0: TOWN.z0, gate: [0, TOWN.z0 + 3] }, inInn, quests, world: questWorld, questText: () => questHtml + matText(),
+      cave, tower: poi.tower, houses: [world.town.inn, world.town.hq], craft: { near: nearTorg, open: openCraft }, counter: { near: (key) => player.active && npcShown.slice(1).startsWith(key), open: (key) => shops?.openFor(key) },
       dark: () => Math.max(S.indoorK * 0.8, DAY.night * (1 - 0.4 * DAY.moonLight)),
       moving: () => S.moving || touchMove.id !== null || dragId !== null,
+      idle: () => player.active && view.mode === 'walk' && !S.blocked && $('npcTalk').hidden,
       free: () => player.active && view.mode === 'walk' && !S.blocked && !document.body.classList.contains('clean'),
       /** 不看說明卡，直接開始。 */
       begin() { player.active = true; },

@@ -1,4 +1,4 @@
-// 第 028 層在 The Seed 的外殼裡時，牆的幾何：談話鏡頭和走動時的鏡頭都用這幾個函式。
+// 第 028 層在 The Seed 的外殼裡時，牆的幾何：談話鏡頭、走動時的鏡頭和指引都用這幾個函式。
 // 牆是 main.js 的 world.boxes（沒有高度）。有 off 鍵的是家具與門，擋人但不擋視線。
 // AI-assisted；第 28 層原作者：@clktease。human_reviewed: false
 
